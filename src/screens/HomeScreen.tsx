@@ -1,14 +1,30 @@
+import { useMemo } from 'react'
 import { routeHref } from '../app/routes.ts'
+import { useNow } from '../app/useNow.ts'
 import { HarmonicFieldCard } from '../components/HarmonicFieldCard.tsx'
+import { StatTile } from '../components/StatTile.tsx'
+import { useAttempts } from '../data/store.ts'
+import { practicedToday, streak, weekComparison } from '../stats/stats.ts'
+import { DAILY_MINUTES, DAILY_PLAN, isDailyCompletion } from '../training/daily.ts'
 
-/** Roteiro do Treino do dia (SPEC, seção 7). */
-const TODAY_PLAN = [
-  { minutes: 2, label: 'Campo harmônico' },
-  { minutes: 4, label: 'Treino de graus' },
-  { minutes: 4, label: 'Música real' },
-]
+function days(count: number): string {
+  return count === 1 ? '1 dia' : `${count} dias seguidos`
+}
 
 export function HomeScreen() {
+  const attempts = useAttempts()
+  const now = useNow()
+  const summary = useMemo(
+    () => ({
+      dailyDone: practicedToday(attempts, now, isDailyCompletion),
+      practiced: practicedToday(attempts, now),
+      streak: streak(attempts, now),
+      week: weekComparison(attempts, now).current,
+    }),
+    [attempts, now],
+  )
+  const { week } = summary
+
   return (
     <div className="screen">
       <header className="screen__head">
@@ -25,26 +41,58 @@ export function HomeScreen() {
             <h2 className="card__title" id="today-title">
               Treino do dia
             </h2>
-            <span className="tag">10 min</span>
+            <span className="tag">{summary.dailyDone ? 'Feito hoje' : `${DAILY_MINUTES} min`}</span>
           </div>
           <ol className="today__plan">
-            {TODAY_PLAN.map((step) => (
-              <li key={step.label} className="today__step">
+            {DAILY_PLAN.map((step) => (
+              <li key={step.module} className="today__step">
                 <span className="today__minutes">{step.minutes} min</span>
-                {step.label}
+                {step.title}
               </li>
             ))}
           </ol>
-          <button type="button" className="btn btn--primary btn--large btn--block" disabled>
-            Começar
-          </button>
-          <p className="muted small">Ainda não disponível: o treino guiado chega no marco M2.</p>
+          <a className="btn btn--primary btn--large btn--block" href={routeHref('treinar', 'dia')}>
+            {summary.dailyDone ? 'Fazer de novo' : 'Começar'}
+          </a>
+          <p className="muted small">
+            {summary.streak === 0 ? (
+              'Treine hoje para começar uma sequência de dias.'
+            ) : (
+              <>
+                Sequência: <strong>{days(summary.streak)}</strong>.
+                {!summary.practiced && ' Treine hoje para ela não parar.'}
+              </>
+            )}
+          </p>
+        </section>
+
+        <section className="card" aria-labelledby="home-week-title">
+          <div className="card__head">
+            <h2 className="card__title" id="home-week-title">
+              Esta semana
+            </h2>
+            <a className="link-btn" href={routeHref('evolucao')}>
+              Ver evolução
+            </a>
+          </div>
+          {week.total === 0 ? (
+            <p className="card__text">Nenhum treino nesta semana ainda.</p>
+          ) : (
+            <div className="stats">
+              <StatTile label={week.days === 1 ? 'dia de treino' : 'dias de treino'} value={String(week.days)} />
+              <StatTile label="minutos" value={String(Math.round(week.minutes))} />
+              <StatTile label="de acerto" value={`${Math.round(week.accuracy * 100)}%`} />
+            </div>
+          )}
 
           <div className="shortcuts">
-            <span className="field-label">Por enquanto, treine por aqui</span>
+            <span className="field-label">Atalhos</span>
             <div className="btn-row">
               <a className="btn" href={routeHref('treinar', 'relampago')}>
                 Relâmpago
+              </a>
+              <a className="btn" href={routeHref('treinar', 'tom')}>
+                Qual é o tom?
               </a>
               <a className="btn" href={routeHref('treinar', 'graus')}>
                 Treino de graus

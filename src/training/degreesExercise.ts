@@ -16,6 +16,7 @@ import { clicheLabel, clichesFor } from './cliches.ts'
 import { degreeErrorKind, degreeFeedback, functionFeedback } from './feedback.ts'
 import { sample, shuffle, type Rng } from './random.ts'
 import { generateSequence, pickCliche, pickKey } from './sequences.ts'
+import { UNIFORM_WEIGHTS, type SamplingWeights } from './weights.ts'
 
 export type DegreesVariant = Extract<AttemptKind, 'degree' | 'function' | 'cliche'>
 
@@ -38,11 +39,12 @@ export function createDegreesExercise(
   level: Level,
   preferredKeys: readonly Key[],
   rng: Rng = Math.random,
+  weights: SamplingWeights = UNIFORM_WEIGHTS,
 ): DegreesExercise {
-  const key = pickKey(level, preferredKeys, rng)
+  const key = pickKey(level, preferredKeys, rng, weights.key)
 
   if (variant === 'cliche') {
-    const played = pickCliche(level, key.mode, rng)
+    const played = pickCliche(level, key.mode, rng, weights.cliche)
     if (played) {
       const label = clicheLabel(played)
       const others = clichesFor(level, key.mode)
@@ -58,7 +60,7 @@ export function createDegreesExercise(
     }
   }
 
-  const { degrees } = generateSequence(level, key.mode, rng)
+  const { degrees } = generateSequence(level, key.mode, rng, weights)
   if (variant === 'function') {
     return {
       variant,

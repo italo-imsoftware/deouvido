@@ -1,7 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
+import { DailyScreen } from '../screens/DailyScreen.tsx'
 import { DegreesScreen } from '../screens/DegreesScreen.tsx'
 import { FlashScreen } from '../screens/FlashScreen.tsx'
 import { HomeScreen } from '../screens/HomeScreen.tsx'
+import { KeyScreen } from '../screens/KeyScreen.tsx'
 import { ProgressScreen } from '../screens/ProgressScreen.tsx'
 import { SettingsScreen } from '../screens/SettingsScreen.tsx'
 import { SongsScreen } from '../screens/SongsScreen.tsx'
@@ -51,6 +53,8 @@ export default function App() {
         {route.id === 'treinar' && route.exercise === null && <TrainScreen />}
         {route.exercise === 'relampago' && <FlashScreen />}
         {route.exercise === 'graus' && <DegreesScreen />}
+        {route.exercise === 'tom' && <KeyScreen />}
+        {route.exercise === 'dia' && <DailyScreen />}
         {route.id === 'musicas' && <SongsScreen />}
         {route.id === 'evolucao' && <ProgressScreen />}
         {route.id === 'ajustes' && <SettingsScreen pwa={pwa} />}

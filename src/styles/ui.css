@@ -47,6 +47,9 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   font-weight: 650;
+  /* O botão também é usado em links, que não devem aparecer sublinhados. */
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color 0.15s,
@@ -73,12 +76,21 @@
   width: 100%;
 }
 
+/* Ação que apaga dados. */
+.btn--danger {
+  background: var(--fn-d-soft);
+  color: var(--fn-d);
+  border-color: var(--fn-d);
+}
+
 .btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
 .link-btn {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--tap);
   padding: 0 4px;
   background: none;

@@ -12,8 +12,9 @@ export const ROUTES = [
 
 export type RouteId = (typeof ROUTES)[number]['id']
 
-/** Exercícios, abertos dentro de "Treinar": `#/treinar/relampago`, `#/treinar/graus`. */
-export type ExerciseId = 'relampago' | 'graus'
+/** Exercícios, abertos dentro de "Treinar": `#/treinar/relampago`, `#/treinar/graus`, `#/treinar/tom`, `#/treinar/dia`. */
+export const EXERCISES = ['relampago', 'graus', 'tom', 'dia'] as const
+export type ExerciseId = (typeof EXERCISES)[number]
 
 export interface Route {
   id: RouteId
@@ -38,7 +39,7 @@ function subscribe(onChange: () => void): () => void {
 export function parseRoute(path: string): Route {
   const [first = '', second = ''] = path.split('/')
   const id = ROUTES.find((route) => route.path === first)?.id ?? 'inicio'
-  const exercise = id === 'treinar' && (second === 'relampago' || second === 'graus') ? second : null
+  const exercise = id === 'treinar' ? (EXERCISES.find((item) => item === second) ?? null) : null
   return { id, exercise }
 }
 

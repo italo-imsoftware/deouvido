@@ -30,7 +30,10 @@ export interface Attempt {
   sectionId?: string
   key: Key
   level: Level
-  /** Rótulo de grau; função ("SD") ou clichê ("I–IV–V7–I") nos subexercícios. */
+  /**
+   * Rótulo de grau; função ("SD") ou clichê ("I–IV–V7–I") nos subexercícios;
+   * tom ("D:major") em "Qual é o tom?".
+   */
   expected: string
   /** `null` quando o usuário revelou sem responder. */
   answered: string | null
@@ -57,4 +60,6 @@ export interface Settings {
   tapLatencyMs: number
   /** Timbre do cavaquinho. Extensão ao modelo da SPEC, pedida na validação do M1. */
   timbre: TimbreId
+  /** Acerto exigido pela regra de avanço de nível, de 0 a 1 (SPEC 2: "ajustável em configurações"). */
+  advanceAccuracy: number
 }

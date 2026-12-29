@@ -35,3 +35,15 @@ export function sessionName(module: ModuleId, kind?: AttemptKind): string {
   const sub = kind ? KIND_NAMES[kind] : undefined
   return sub ? `${MODULE_NAMES[module]} · ${sub}` : MODULE_NAMES[module]
 }
+
+/**
+ * Variação entre dois períodos: seta e diferença, sem cor de status (verde e
+ * vermelho são das funções harmônicas). O período de comparação é dito uma vez
+ * no título do bloco. `null` quando não há base de comparação.
+ */
+export function describeDelta(current: number, previous: number | null, unit = ''): string | null {
+  if (previous === null) return null
+  const difference = Math.round(current - previous)
+  if (difference === 0) return '= igual'
+  return `${difference > 0 ? '▲' : '▼'} ${Math.abs(difference)}${unit}`
+}

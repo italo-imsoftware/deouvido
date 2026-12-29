@@ -3,12 +3,14 @@ import { CheckIcon, CloseIcon } from '../app/icons.tsx'
 import { routeHref } from '../app/routes.ts'
 import { useWakeLock } from '../app/useWakeLock.ts'
 import { ChordDiagram } from '../components/ChordDiagram.tsx'
-import { ExerciseHeader, LevelPicker } from '../components/ExerciseParts.tsx'
-import { newAttempt, recordAttempts, updateSettings, useSettings, useStorageStatus } from '../data/store.ts'
+import { ExerciseHeader, LevelAdvice, LevelPicker } from '../components/ExerciseParts.tsx'
+import { newAttempt, recordAttempts, updateSettings, useAttempts, useSettings, useStorageStatus } from '../data/store.ts'
 import { chordPositions, keyName, keyNamePt, type Level } from '../theory/index.ts'
+import { formatClock, type DailyPart } from '../training/daily.ts'
 import { degreeErrorKind } from '../training/feedback.ts'
 import { generateFlashQuestion, type FlashQuestion } from '../training/flash.ts'
 import { eligibleKeys } from '../training/sequences.ts'
+import { samplingWeights } from '../training/weights.ts'
 
 /** Duração da rodada. O relógio só corre enquanto há uma pergunta esperando resposta. */
 const ROUND_MS = 60_000
@@ -24,54 +26,77 @@ interface Answer {
   correct: boolean
 }
 
-function formatClock(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+interface FlashScreenProps {
+  /** Presente quando a tela roda como parte do Treino do dia. */
+  daily?: DailyPart
 }
 
 /** M-A, Campo harmônico relâmpago: rodadas de 60 segundos, sem áudio. */
-export function FlashScreen() {
+export function FlashScreen({ daily }: FlashScreenProps) {
+  // No Treino do dia a rodada dura o tempo reservado para a parte.
+  const roundMs = daily?.budgetMs ?? ROUND_MS
   const settings = useSettings()
   const storage = useStorageStatus()
+  const attempts = useAttempts()
   const level = settings.level.flash
 
-  const [phase, setPhase] = useState<Phase>('intro')
-  const [question, setQuestion] = useState<FlashQuestion | null>(null)
+  // No Treino do dia a tela já nasce com a primeira pergunta, sem a abertura.
+  const [phase, setPhase] = useState<Phase>(daily ? 'question' : 'intro')
+  const [question, setQuestion] = useState<FlashQuestion | null>(() =>
+    daily
+      ? generateFlashQuestion(level, settings.preferredKeys, Math.random, undefined, samplingWeights(attempts, 'flash'))
+      : null,
+  )
   const [chosen, setChosen] = useState<number | null>(null)
-  const [remaining, setRemaining] = useState(ROUND_MS)
+  const [remaining, setRemaining] = useState(roundMs)
   const [answers, setAnswers] = useState<Answer[]>([])
 
   // Dados de tempo ficam em refs: mudam a cada quadro e não devem redesenhar a tela.
-  const sessionId = useRef('')
-  const remainingAtQuestion = useRef(ROUND_MS)
+  const sessionId = useRef(daily?.sessionId ?? '')
+  const remainingAtQuestion = useRef(roundMs)
   const questionShownAt = useRef(0)
   const pauseTimer = useRef(0)
+  const score = useRef({ right: 0, total: 0 })
+
+  // Marca o instante em que a primeira pergunta apareceu (só importa no Treino do dia).
+  useEffect(() => {
+    questionShownAt.current = performance.now()
+  }, [])
+
+  /** Fim da rodada: no Treino do dia devolve o placar; fora dele, mostra o resumo. */
+  const finish = useCallback(() => {
+    if (daily) daily.onDone(score.current)
+    else setPhase('summary')
+  }, [daily])
 
   useWakeLock(phase === 'question' || phase === 'reveal')
 
   const showQuestion = useCallback(
     (previous?: FlashQuestion) => {
-      setQuestion(generateFlashQuestion(level, settings.preferredKeys, Math.random, previous))
+      // O que foi mais errado nas últimas respostas aparece mais (SPEC 10.2).
+      const weights = samplingWeights(attempts, 'flash')
+      setQuestion(generateFlashQuestion(level, settings.preferredKeys, Math.random, previous, weights))
       setChosen(null)
       questionShownAt.current = performance.now()
       setPhase('question')
     },
-    [level, settings.preferredKeys],
+    [level, settings.preferredKeys, attempts],
   )
 
   const start = useCallback(() => {
     sessionId.current = crypto.randomUUID()
-    remainingAtQuestion.current = ROUND_MS
-    setRemaining(ROUND_MS)
+    remainingAtQuestion.current = roundMs
+    score.current = { right: 0, total: 0 }
+    setRemaining(roundMs)
     setAnswers([])
     showQuestion()
-  }, [showQuestion])
+  }, [showQuestion, roundMs])
 
   const advance = useCallback(() => {
     window.clearTimeout(pauseTimer.current)
-    if (remainingAtQuestion.current <= 0) setPhase('summary')
+    if (remainingAtQuestion.current <= 0) finish()
     else showQuestion(question ?? undefined)
-  }, [question, showQuestion])
+  }, [question, showQuestion, finish])
 
   const answer = useCallback(
     (index: number) => {
@@ -99,6 +124,7 @@ export function FlashScreen() {
           kind: question.kind,
         }),
       ])
+      score.current = { right: score.current.right + (correct ? 1 : 0), total: score.current.total + 1 }
       setAnswers((list) => [...list, { question, chosen: option.label, correct }])
       setChosen(index)
       setPhase('reveal')
@@ -122,11 +148,11 @@ export function FlashScreen() {
       setRemaining(Math.max(0, left))
       if (left <= 0) {
         remainingAtQuestion.current = 0
-        setPhase('summary')
+        finish()
       }
     }, 100)
     return () => window.clearInterval(interval)
-  }, [phase])
+  }, [phase, finish])
 
   // Atalhos de teclado: 1 a 4 respondem; Enter ou espaço seguem adiante.
   useEffect(() => {
@@ -159,6 +185,7 @@ export function FlashScreen() {
         <div className="card">
           <span className="field-label">Nível</span>
           <LevelPicker name="flash-level" value={level} onChange={setLevel} />
+          <LevelAdvice module="flash" level={level} onAdvance={setLevel} />
           <p className="muted small">
             Tons desta rodada: <strong>{eligibleKeys(level, settings.preferredKeys).map(keyName).join(' · ')}</strong>
           </p>
@@ -234,7 +261,7 @@ export function FlashScreen() {
 
   return (
     <div className="exercise exercise--fill">
-      <ExerciseHeader title={`Nível ${level}`}>
+      <ExerciseHeader title={daily ? `${daily.label} · Relâmpago` : `Nível ${level}`}>
         <span className="score" aria-label={`${right} acertos`}>
           <CheckIcon size={18} /> {right}
         </span>
@@ -245,7 +272,7 @@ export function FlashScreen() {
       </ExerciseHeader>
 
       <div className="timer" aria-hidden="true">
-        <div className="timer__fill" style={{ width: `${(100 * remaining) / ROUND_MS}%` }} />
+        <div className="timer__fill" style={{ width: `${(100 * remaining) / roundMs}%` }} />
       </div>
 
       <p className="question" aria-live="polite">

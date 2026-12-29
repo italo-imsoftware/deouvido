@@ -331,10 +331,17 @@
 }
 
 .stat__value {
+  white-space: nowrap;
   font-size: 1.75rem;
   font-weight: 750;
-  font-variant-numeric: tabular-nums;
   line-height: 1.1;
+}
+
+/* Variação em relação a um período nomeado. Seta e texto, sem cor de status. */
+.stat__delta {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 
 .stat__label {
@@ -590,4 +597,73 @@
 
 .dots span[data-done='true'] {
   background: var(--ink);
+}
+
+/* ---------- Qual é o tom? (M-C) ---------- */
+
+.palette__btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.palette--notes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.palette--notes .palette__btn {
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.field-diagrams {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+
+/* ---------- Treino do dia ---------- */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.steps li:first-child {
+  border-top: 0;
+}
+
+.steps__time {
+  grid-row: span 2;
+  align-self: center;
+  min-width: 52px;
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+
+.steps__title {
+  font-weight: 700;
+}
+
+.steps li[data-state='done'] .steps__title::after {
+  content: ' ✓';
+}
+
+.steps li[data-state='current'] {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-radius: var(--radius-m);
+  border-top-color: transparent;
 }

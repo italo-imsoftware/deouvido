@@ -3,6 +3,7 @@ import { routeHref, type ExerciseId } from '../app/routes.ts'
 import { lastSessionOf, summarizeSessions } from '../data/sessions.ts'
 import { useAttempts, useSettings } from '../data/store.ts'
 import type { ModuleId } from '../data/types.ts'
+import { DEFAULT_ADVANCE_RULE, levelProgress } from '../stats/advance.ts'
 
 interface ModuleInfo {
   code: string
@@ -37,9 +38,10 @@ const MODULES: ModuleInfo[] = [
   {
     code: 'M-C',
     title: 'Qual é o tom?',
-    text: 'Ouça um trecho, procure a casa no instrumento e responda: tônica, maior ou menor.',
+    text: 'Ouça uma cadência, procure a casa no instrumento e responda: a nota e se é maior ou menor. Por enquanto com som sintetizado; com música real, no M3.',
     pillars: ['Achar a casa'],
-    milestone: 'M3',
+    exercise: 'tom',
+    module: 'key',
   },
   {
     code: 'M-D',
@@ -59,7 +61,9 @@ const MODULES: ModuleInfo[] = [
 
 export function TrainScreen() {
   const settings = useSettings()
-  const sessions = summarizeSessions(useAttempts())
+  const attempts = useAttempts()
+  const sessions = summarizeSessions(attempts)
+  const rule = { ...DEFAULT_ADVANCE_RULE, minAccuracy: settings.advanceAccuracy }
 
   return (
     <div className="screen">
@@ -101,6 +105,8 @@ export function TrainScreen() {
           }
 
           const last = lastSessionOf(sessions, module.module)
+          const level = settings.level[module.module]
+          const ready = levelProgress(attempts, module.module, level, rule).ready
           return (
             <a key={module.code} className="card module module--open" href={routeHref('treinar', module.exercise)}>
               {body}
@@ -109,6 +115,11 @@ export function TrainScreen() {
                   ? `Última sessão: ${formatWhen(last.endedAt)} · ${last.correct} de ${last.total}`
                   : 'Nenhuma sessão ainda'}
               </p>
+              {ready && (
+                <p className="module__last">
+                  <strong>Pronto para o nível {level + 1}.</strong> A troca fica na abertura do treino.
+                </p>
+              )}
               <span className="btn btn--primary btn--block">Abrir</span>
             </a>
           )

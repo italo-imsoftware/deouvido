@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canonicalDegreeLabel,
   canonicalDegree,
   degreeFromSemitones,
   degreeSemitones,
@@ -78,6 +79,14 @@ describe('forma canônica', () => {
     expect(sameDegree('I', 'I7')).toBe(false)
     expect(sameDegree('IV', 'IVm')).toBe(false)
     expect(sameDegree('VIm', 'VI7')).toBe(false)
+  })
+
+  it('rótulo canônico sem lançar erro: `null` para o que não é grau', () => {
+    expect(canonicalDegreeLabel('V')).toBe('V7')
+    expect(canonicalDegreeLabel('bV7')).toBe('#IV7')
+    expect(canonicalDegreeLabel('IIm')).toBe('IIm')
+    for (const text of ['C:major', 'SD', 'I–IV–V7–I', '', 'Am']) expect(canonicalDegreeLabel(text), text).toBeNull()
+    expect(() => normalizeDegreeLabel('C:major')).toThrow()
   })
 
   it('grafias equivalentes viram o nome padrão', () => {

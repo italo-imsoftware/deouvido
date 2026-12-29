@@ -5,7 +5,8 @@
  */
 
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_SETTINGS, insertAttempts, readAttempts, readSettings, writeSettings } from './db.ts'
+import { createBackup, type Backup } from './backup.ts'
+import { DEFAULT_SETTINGS, eraseEverything, insertAttempts, readAttempts, readSettings, writeSettings } from './db.ts'
 import type { Attempt, Settings } from './types.ts'
 
 /** `unavailable`: o navegador não deixou usar o armazenamento; nada é gravado. */
@@ -73,6 +74,41 @@ export function updateSettings(patch: Partial<Settings>): void {
     status = 'unavailable'
     notify()
   })
+}
+
+/** Tudo o que está gravado, pronto para virar arquivo. */
+export function exportBackup(): Backup {
+  return createBackup(attempts, settings)
+}
+
+/**
+ * Traz um backup para dentro do app. As tentativas se somam às que já existem
+ * (as repetidas, pelo identificador, são ignoradas); os ajustes passam a ser os
+ * do arquivo. Devolve quantas tentativas eram novas.
+ */
+export async function importBackup(backup: Backup): Promise<{ added: number; alreadyThere: number }> {
+  // Repetidas, no arquivo ou em relação ao que já está no app, entram uma vez só.
+  const known = new Set(attempts.map((attempt) => attempt.id))
+  const fresh: Attempt[] = []
+  for (const attempt of backup.attempts) {
+    if (known.has(attempt.id)) continue
+    known.add(attempt.id)
+    fresh.push(attempt)
+  }
+  await insertAttempts(fresh)
+  await writeSettings(backup.settings)
+  attempts = [...attempts, ...fresh].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+  settings = backup.settings
+  notify()
+  return { added: fresh.length, alreadyThere: backup.attempts.length - fresh.length }
+}
+
+/** Apaga todas as tentativas e volta os ajustes de fábrica. Não tem volta. */
+export async function eraseAllData(): Promise<void> {
+  await eraseEverything()
+  attempts = []
+  settings = DEFAULT_SETTINGS
+  notify()
 }
 
 export function useAttempts(): readonly Attempt[] {

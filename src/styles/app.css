@@ -415,6 +415,15 @@
   padding-top: 4px;
 }
 
+.shortcuts .btn {
+  padding-inline: 10px;
+}
+
+/* Com número ímpar de atalhos, o último ocupa a linha inteira. */
+.shortcuts .btn-row > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 /* ---------- Ajustes: controle deslizante ---------- */
 
 .range {

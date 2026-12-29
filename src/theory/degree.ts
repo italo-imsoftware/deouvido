@@ -79,6 +79,12 @@ export function canonicalDegree(degree: ParsedDegree): ParsedDegree {
   return degreeFromSemitones(degreeSemitones(degree), degree.family)
 }
 
+/** Rótulo canônico, ou `null` se o texto não for um grau. Para dados que vêm de fora, como um backup. */
+export function canonicalDegreeLabel(label: string): string | null {
+  const degree = parseDegreeLabel(label)
+  return degree ? formatDegree(canonicalDegree(degree)) : null
+}
+
 /** Rótulo canônico. Lança erro se o texto não for um grau. */
 export function normalizeDegreeLabel(label: string): string {
   const degree = parseDegreeLabel(label)

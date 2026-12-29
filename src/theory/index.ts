@@ -11,11 +11,13 @@ export {
   ALL_KEYS,
   DEFAULT_PREFERRED_KEYS,
   classifyKeyError,
+  keyId,
   keyName,
   keyNamePt,
   keySignature,
   makeKey,
   parallelKey,
+  parseKeyId,
   parseKeyName,
   relativeKey,
   sameKey,
@@ -28,6 +30,7 @@ export { FAMILY_SUFFIX, familyFromSuffix, parseChordName, type ParsedChord } fro
 
 export {
   canonicalDegree,
+  canonicalDegreeLabel,
   degreeFromSemitones,
   degreeSemitones,
   formatDegree,

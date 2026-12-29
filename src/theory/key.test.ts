@@ -3,10 +3,12 @@ import {
   ALL_KEYS,
   DEFAULT_PREFERRED_KEYS,
   classifyKeyError,
+  keyId,
   keyName,
   keyNamePt,
   keySignature,
   parallelKey,
+  parseKeyId,
   parseKeyName,
   relativeKey,
   sameKey,
@@ -51,6 +53,14 @@ describe('nomes de tom', () => {
     for (const text of ['', 'H', 'Cmaj', 'c', 'Am7', 'Dó']) {
       expect(parseKeyName(text), text).toBeNull()
     }
+  })
+
+  it('formato do registro de tentativas: "D:major"', () => {
+    expect(keyId(key('D'))).toBe('D:major')
+    expect(keyId(key('F#m'))).toBe('F#:minor')
+    expect(keyId(key('Bb'))).toBe('Bb:major')
+    for (const k of ALL_KEYS) expect(sameKey(parseKeyId(keyId(k))!, k)).toBe(true)
+    for (const text of ['D', 'D:maior', 'H:major', 'd:major', '']) expect(parseKeyId(text), text).toBeNull()
   })
 
   it('tons preferidos de fábrica: C, D, E, F, G, A, Am, Dm, Em, Bm', () => {

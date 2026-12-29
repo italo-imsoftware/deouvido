@@ -13,8 +13,9 @@ import {
   type Level,
 } from '../theory/index.ts'
 import type { AttemptKind } from '../data/types.ts'
-import { eligibleKeys } from './sequences.ts'
+import { pickKey } from './sequences.ts'
 import { pick, sample, shuffle, weightedPick, type Rng } from './random.ts'
+import { UNIFORM_WEIGHTS, type SamplingWeights } from './weights.ts'
 
 export type FlashKind = Extract<AttemptKind, 'degree-to-chord' | 'chord-to-degree' | 'prepares'>
 
@@ -118,17 +119,19 @@ function sameQuestion(a: FlashQuestion, b: FlashQuestion): boolean {
 
 /**
  * Sorteia uma pergunta. Os tons saem dos preferidos em que o nível tem
- * vocabulário; `previous` evita repetir a mesma pergunta em seguida.
+ * vocabulário; tons e graus mais errados aparecem mais (`weights`); `previous`
+ * evita repetir a mesma pergunta em seguida.
  */
 export function generateFlashQuestion(
   level: Level,
   preferredKeys: readonly Key[],
   rng: Rng = Math.random,
   previous?: FlashQuestion,
+  weights: SamplingWeights = UNIFORM_WEIGHTS,
 ): FlashQuestion {
   let question: FlashQuestion | undefined
   for (let attempt = 0; attempt < 20; attempt++) {
-    const key = pick(rng, eligibleKeys(level, preferredKeys))
+    const key = pickKey(level, preferredKeys, rng, weights.key)
     const canAskPreparation = key.mode === 'major' && preparationsFor(level).length >= 2
     const kind = weightedPick<FlashKind>(rng, [
       ['degree-to-chord', 4],
@@ -139,7 +142,10 @@ export function generateFlashQuestion(
     if (kind === 'prepares') {
       question = preparesQuestion(rng, level, key)
     } else {
-      const degree = pick(rng, levelVocabulary(level, key.mode))
+      const degree = weightedPick(
+        rng,
+        levelVocabulary(level, key.mode).map((item) => [item, weights.degree(item)] as const),
+      )
       question =
         kind === 'degree-to-chord'
           ? degreeToChordQuestion(rng, level, key, degree)

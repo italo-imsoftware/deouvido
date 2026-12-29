@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PlayIcon, StopIcon } from '../app/icons.tsx'
 import { routeHref } from '../app/routes.ts'
 import { useWakeLock } from '../app/useWakeLock.ts'
 import { DEFAULT_BPM, SLOW_FACTOR, planSequence, voiceChord } from '../audio/plan.ts'
 import { usePlayback } from '../audio/usePlayback.ts'
 import { ChordDiagram } from '../components/ChordDiagram.tsx'
-import { ExerciseHeader, LevelPicker, Toggle } from '../components/ExerciseParts.tsx'
-import { newAttempt, recordAttempts, updateSettings, useSettings, useStorageStatus } from '../data/store.ts'
+import { ExerciseHeader, LevelAdvice, LevelPicker, Toggle } from '../components/ExerciseParts.tsx'
+import { newAttempt, recordAttempts, updateSettings, useAttempts, useSettings, useStorageStatus } from '../data/store.ts'
 import type { Settings } from '../data/types.ts'
 import {
   chordPositions,
@@ -26,7 +26,9 @@ import {
   type DegreesVariant,
   type SlotResult,
 } from '../training/degreesExercise.ts'
+import { formatClock, type DailyPart } from '../training/daily.ts'
 import { FUNCTION_NAMES } from '../training/feedback.ts'
+import { samplingWeights } from '../training/weights.ts'
 
 const SEQUENCES_PER_SESSION = 5
 
@@ -57,7 +59,10 @@ type PlayMode = 'normal' | 'slow' | 'bass'
 
 interface SequenceProps {
   exercise: DegreesExercise
-  number: number
+  title: string
+  /** Canto do cabeçalho: bolinhas da sessão ou tempo restante do Treino do dia. */
+  progress: ReactNode
+  nextLabel: string
   level: Level
   options: SessionOptions
   settings: Settings
@@ -65,7 +70,7 @@ interface SequenceProps {
   onNext: (results: SlotResult[]) => void
 }
 
-function Sequence({ exercise, number, level, options, settings, sessionId, onNext }: SequenceProps) {
+function Sequence({ exercise, title, progress, nextLabel, level, options, settings, sessionId, onNext }: SequenceProps) {
   const playback = usePlayback()
   const slotCount = exercise.expected.length
   const [answers, setAnswers] = useState<Array<string | null>>(() => Array<string | null>(slotCount).fill(null))
@@ -182,13 +187,7 @@ function Sequence({ exercise, number, level, options, settings, sessionId, onNex
 
   return (
     <div className="exercise">
-      <ExerciseHeader title={VARIANTS.find((variant) => variant.id === exercise.variant)!.label}>
-        <span className="dots" role="img" aria-label={`Sequência ${number} de ${SEQUENCES_PER_SESSION}`}>
-          {Array.from({ length: SEQUENCES_PER_SESSION }, (_, index) => (
-            <span key={index} data-done={index < number} />
-          ))}
-        </span>
-      </ExerciseHeader>
+      <ExerciseHeader title={title}>{progress}</ExerciseHeader>
 
       <div className="key-banner">
         <div>
@@ -324,7 +323,7 @@ function Sequence({ exercise, number, level, options, settings, sessionId, onNex
             })}
           </div>
           <button type="button" className="btn btn--primary btn--large btn--block" onClick={() => onNext(results)}>
-            {number === SEQUENCES_PER_SESSION ? 'Ver resumo' : 'Próxima sequência'}
+            {nextLabel}
           </button>
         </>
       )}
@@ -337,20 +336,32 @@ function Sequence({ exercise, number, level, options, settings, sessionId, onNex
 // ---------------------------------------------------------------------------
 
 /** M-B, Treino de graus: som sintetizado, quatro acordes por sequência. */
-export function DegreesScreen() {
+interface DegreesScreenProps {
+  /** Presente quando a tela roda como parte do Treino do dia. */
+  daily?: DailyPart
+}
+
+export function DegreesScreen({ daily }: DegreesScreenProps) {
   const settings = useSettings()
   const storage = useStorageStatus()
+  const attempts = useAttempts()
   const level = settings.level.degrees
 
-  const [phase, setPhase] = useState<'intro' | 'exercise' | 'summary'>('intro')
   const [options, setOptions] = useState<SessionOptions>({ variant: 'degree', hiddenKey: false, noBass: false })
-  const [exercise, setExercise] = useState<DegreesExercise | null>(null)
+
+  // O que foi mais errado nas últimas respostas aparece mais (SPEC 10.2).
+  const nextExercise = () =>
+    createDegreesExercise(options.variant, level, settings.preferredKeys, Math.random, samplingWeights(attempts, 'degrees'))
+
+  // No Treino do dia a tela já nasce na primeira sequência, sem a abertura.
+  const [phase, setPhase] = useState<'intro' | 'exercise' | 'summary'>(daily ? 'exercise' : 'intro')
+  const [exercise, setExercise] = useState<DegreesExercise | null>(() => (daily ? nextExercise() : null))
   const [finished, setFinished] = useState<FinishedSequence[]>([])
-  const [sessionId, setSessionId] = useState('')
+  const [sessionId, setSessionId] = useState(daily?.sessionId ?? '')
+  const [remaining, setRemaining] = useState(daily?.budgetMs ?? 0)
+  const startedAt = useRef(0)
 
   useWakeLock(phase === 'exercise')
-
-  const nextExercise = () => createDegreesExercise(options.variant, level, settings.preferredKeys)
 
   const start = () => {
     setSessionId(crypto.randomUUID())
@@ -359,20 +370,66 @@ export function DegreesScreen() {
     setPhase('exercise')
   }
 
+  // Início da contagem do tempo da parte, no Treino do dia.
+  useEffect(() => {
+    startedAt.current = performance.now()
+  }, [])
+
+  useEffect(() => {
+    if (!daily || phase !== 'exercise') return
+    const interval = window.setInterval(() => {
+      setRemaining(Math.max(0, daily.budgetMs - (performance.now() - startedAt.current)))
+    }, 500)
+    return () => window.clearInterval(interval)
+  }, [daily, phase])
+
   const onNext = (results: SlotResult[]) => {
     if (!exercise) return
     const list = [...finished, { exercise, results }]
     setFinished(list)
-    if (list.length >= SEQUENCES_PER_SESSION) setPhase('summary')
-    else setExercise(nextExercise())
+    if (daily) {
+      // O tempo acabou: a parte termina na sequência em que o usuário estava.
+      if (performance.now() - startedAt.current >= daily.budgetMs) {
+        const slots = list.flatMap((item) => item.results)
+        daily.onDone({ right: slots.filter((slot) => slot.correct).length, total: slots.length })
+      } else {
+        setExercise(nextExercise())
+      }
+    } else if (list.length >= SEQUENCES_PER_SESSION) {
+      setPhase('summary')
+    } else {
+      setExercise(nextExercise())
+    }
   }
 
   if (phase === 'exercise' && exercise) {
+    const variantLabel = VARIANTS.find((variant) => variant.id === exercise.variant)!.label
+    const number = finished.length + 1
     return (
       <Sequence
         key={finished.length}
         exercise={exercise}
-        number={finished.length + 1}
+        title={daily ? `${daily.label} · Treino de graus` : variantLabel}
+        progress={
+          daily ? (
+            <span aria-label="Tempo restante da parte">{formatClock(remaining)}</span>
+          ) : (
+            <span className="dots" role="img" aria-label={`Sequência ${number} de ${SEQUENCES_PER_SESSION}`}>
+              {Array.from({ length: SEQUENCES_PER_SESSION }, (_, index) => (
+                <span key={index} data-done={index < number} />
+              ))}
+            </span>
+          )
+        }
+        nextLabel={
+          daily
+            ? remaining <= 0
+              ? 'Concluir esta parte'
+              : 'Continuar'
+            : number === SEQUENCES_PER_SESSION
+              ? 'Ver resumo'
+              : 'Próxima sequência'
+        }
         level={level}
         options={options}
         settings={settings}
@@ -381,6 +438,8 @@ export function DegreesScreen() {
       />
     )
   }
+
+  if (daily) return null
 
   if (phase === 'summary') {
     const slots = finished.flatMap((item) => item.results)
@@ -452,6 +511,7 @@ export function DegreesScreen() {
       <div className="card">
         <span className="field-label">Nível</span>
         <LevelPicker name="degrees-level" value={level} onChange={setLevel} />
+        <LevelAdvice module="degrees" level={level} onAdvance={setLevel} />
       </div>
 
       <div className="card">

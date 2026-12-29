@@ -84,6 +84,7 @@ describe('ajustes', () => {
     expect(DEFAULT_SETTINGS.tapLatencyMs).toBe(-150)
     expect(DEFAULT_SETTINGS.preferredKeys).toHaveLength(10)
     expect(DEFAULT_SETTINGS.timbre).toBe('bright')
+    expect(DEFAULT_SETTINGS.advanceAccuracy).toBe(0.8)
   })
 
   it('grava e lê de volta depois de reabrir', async () => {
@@ -105,6 +106,36 @@ describe('ajustes', () => {
     expect(mergeSettings({ bassVolume: 0.5 }).timbre).toBe('bright')
     expect(mergeSettings({ timbre: 'nylon' as never }).timbre).toBe('bright')
     expect(mergeSettings({ timbre: 'dry' }).timbre).toBe('dry')
+  })
+
+  it('afinação, exibição e volumes inválidos voltam ao de fábrica', () => {
+    expect(mergeSettings({ tuning: [62, 67, 71, 76] }).tuning).toEqual([62, 67, 71, 76])
+    expect(mergeSettings({ tuning: [62, 67, 71] }).tuning).toEqual(DEFAULT_SETTINGS.tuning)
+    expect(mergeSettings({ tuning: [62, 67, 71, 'ré'] }).tuning).toEqual(DEFAULT_SETTINGS.tuning)
+    expect(mergeSettings({ showAs: 'names' }).showAs).toBe('names')
+    expect(mergeSettings({ showAs: 'cifras' }).showAs).toBe('degrees')
+    expect(mergeSettings({ bassVolume: 0 }).bassVolume).toBe(0)
+    expect(mergeSettings({ bassVolume: 1.5 }).bassVolume).toBe(0.8)
+    expect(mergeSettings({ tapLatencyMs: 40 }).tapLatencyMs).toBe(40)
+    expect(mergeSettings({ tapLatencyMs: Number.NaN }).tapLatencyMs).toBe(-150)
+    expect(mergeSettings({ timbre: 'toString' }).timbre).toBe('bright')
+    expect(mergeSettings({ level: { flash: 4, degrees: 0, key: 2.5 } }).level).toEqual({ ...DEFAULT_SETTINGS.level, flash: 4 })
+    for (const odd of [undefined, null, 'x', 7, []]) expect(mergeSettings(odd)).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('o que devolve não compartilha listas com os valores de fábrica', () => {
+    const merged = mergeSettings(undefined)
+    merged.tuning.push(0)
+    merged.preferredKeys.pop()
+    expect(DEFAULT_SETTINGS.tuning).toEqual([62, 67, 71, 74])
+    expect(DEFAULT_SETTINGS.preferredKeys).toHaveLength(10)
+  })
+
+  it('acerto para subir de nível fora da faixa volta ao de fábrica', () => {
+    expect(mergeSettings({ advanceAccuracy: 0.9 }).advanceAccuracy).toBe(0.9)
+    expect(mergeSettings({ advanceAccuracy: 0 }).advanceAccuracy).toBe(0.8)
+    expect(mergeSettings({ advanceAccuracy: 80 }).advanceAccuracy).toBe(0.8)
+    expect(mergeSettings({ advanceAccuracy: 'alto' as never }).advanceAccuracy).toBe(0.8)
   })
 })
 

@@ -31,6 +31,15 @@
   --fn-d: light-dark(#ad3325, #f29084);
   --fn-d-soft: light-dark(#f8dfdb, #472420);
 
+  /*
+   * Gráficos. Uma série só, no âmbar da marca. Os dois tons passaram no
+   * validador de paleta (faixa de luminosidade, croma e contraste de 3:1 com a
+   * superfície do cartão), um para cada tema. Verde, azul e vermelho ficam de
+   * fora: são das funções harmônicas.
+   */
+  --viz: light-dark(#b7791f, #c08a2b);
+  --viz-track: light-dark(#ead9b8, #3a3122);
+
   /* Forma */
   --radius-s: 10px;
   --radius-m: 14px;

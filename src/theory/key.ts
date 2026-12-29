@@ -43,6 +43,19 @@ export function parseKeyName(text: string): Key | null {
   return { tonic: pitchClass(note), mode: match[2] ? 'minor' : 'major' }
 }
 
+/** Tom como texto, no formato do registro de tentativas: "D:major", "F#:minor". */
+export function keyId(key: Key): string {
+  return `${formatNote(tonicNote(key))}:${key.mode}`
+}
+
+/** Lê "D:major" ou "F#:minor". Devolve `null` se o texto não for um tom nesse formato. */
+export function parseKeyId(text: string): Key | null {
+  const match = /^([A-G][#b]?):(major|minor)$/.exec(text)
+  if (!match) return null
+  const note = parseNote(match[1])
+  return note ? { tonic: pitchClass(note), mode: match[2] as Mode } : null
+}
+
 /** Posição de cada letra natural no ciclo de quintas (C = 0, G = 1, F = −1…). */
 const FIFTHS_BY_LETTER = [0, 2, 4, -1, 1, 3, 5]
 

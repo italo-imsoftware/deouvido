@@ -6,9 +6,10 @@
  * puro, para soarem como música.
  */
 
-import { levelAdditions, levelVocabulary, type Key, type Level, type Mode } from '../theory/index.ts'
-import { clichesFor } from './cliches.ts'
-import { pick, weightedPick, type Rng } from './random.ts'
+import { keyName, levelAdditions, levelVocabulary, type Key, type Level, type Mode } from '../theory/index.ts'
+import { clicheLabel, clichesFor } from './cliches.ts'
+import { weightedPick, type Rng } from './random.ts'
+import { UNIFORM_WEIGHTS, type SamplingWeights } from './weights.ts'
 
 type Weighted = ReadonlyArray<readonly [degree: string, weight: number]>
 
@@ -76,10 +77,15 @@ export function allowedNext(mode: Mode, degree: string): string[] {
   return (GRAMMARS[mode].next[degree] ?? []).map(([next]) => next)
 }
 
-/** Uma caminhada pela gramática, restrita ao vocabulário. `null` se cair num beco. */
-function walk(mode: Mode, vocabulary: ReadonlySet<string>, rng: Rng): string[] | null {
+/**
+ * Uma caminhada pela gramática, restrita ao vocabulário. `null` se cair num beco.
+ * O peso de cada caminho é o da gramática vezes o peso do acorde de destino:
+ * o que o usuário mais erra aparece mais, sem a sequência deixar de soar como música.
+ */
+function walk(mode: Mode, vocabulary: ReadonlySet<string>, rng: Rng, degreeWeight: (degree: string) => number): string[] | null {
   const grammar = GRAMMARS[mode]
-  const inVocabulary = (options: Weighted) => options.filter(([degree]) => vocabulary.has(degree))
+  const inVocabulary = (options: Weighted): Weighted =>
+    options.filter(([degree]) => vocabulary.has(degree)).map(([degree, weight]) => [degree, weight * degreeWeight(degree)] as const)
 
   const starts = inVocabulary(grammar.start)
   if (starts.length === 0) return null
@@ -103,15 +109,30 @@ export interface GeneratedSequence {
   source: 'cliche' | 'grammar'
 }
 
-/** Sorteia um clichê do modo, preferindo os do próprio nível. */
-export function pickCliche(level: Level, mode: Mode, rng: Rng): string[] | null {
+/** Sorteia um clichê do modo, preferindo os do próprio nível e os mais errados. */
+export function pickCliche(
+  level: Level,
+  mode: Mode,
+  rng: Rng,
+  clicheWeight: (label: string) => number = UNIFORM_WEIGHTS.cliche,
+): string[] | null {
   const cliches = clichesFor(level, mode)
   if (cliches.length === 0) return null
-  return [...weightedPick(rng, cliches.map((cliche) => [cliche.degrees, cliche.level === level ? 3 : 1] as const))]
+  return [
+    ...weightedPick(
+      rng,
+      cliches.map((cliche) => [cliche.degrees, (cliche.level === level ? 3 : 1) * clicheWeight(clicheLabel(cliche.degrees))] as const),
+    ),
+  ]
 }
 
 /** Gera uma sequência pela gramática. `null` quando o modo não tem vocabulário no nível. */
-export function generateByGrammar(level: Level, mode: Mode, rng: Rng): string[] | null {
+export function generateByGrammar(
+  level: Level,
+  mode: Mode,
+  rng: Rng,
+  degreeWeight: (degree: string) => number = UNIFORM_WEIGHTS.degree,
+): string[] | null {
   const vocabulary = new Set(levelVocabulary(level, mode))
   if (vocabulary.size === 0) return null
   const additions = new Set(levelAdditions(level, mode))
@@ -120,7 +141,7 @@ export function generateByGrammar(level: Level, mode: Mode, rng: Rng): string[] 
 
   let fallback: string[] | null = null
   for (let attempt = 0; attempt < 200; attempt++) {
-    const sequence = walk(mode, vocabulary, rng)
+    const sequence = walk(mode, vocabulary, rng, degreeWeight)
     if (!sequence) continue
     if (!mustUseNew || sequence.some((degree) => additions.has(degree))) return sequence
     fallback ??= sequence
@@ -132,11 +153,16 @@ export function generateByGrammar(level: Level, mode: Mode, rng: Rng): string[] 
  * Uma sequência para o nível e o modo: às vezes um clichê, às vezes uma
  * sequência nova da gramática.
  */
-export function generateSequence(level: Level, mode: Mode, rng: Rng = Math.random): GeneratedSequence {
-  const cliche = pickCliche(level, mode, rng)
+export function generateSequence(
+  level: Level,
+  mode: Mode,
+  rng: Rng = Math.random,
+  weights: SamplingWeights = UNIFORM_WEIGHTS,
+): GeneratedSequence {
+  const cliche = pickCliche(level, mode, rng, weights.cliche)
   if (cliche && rng() < 0.4) return { degrees: cliche, source: 'cliche' }
 
-  const generated = generateByGrammar(level, mode, rng)
+  const generated = generateByGrammar(level, mode, rng, weights.degree)
   if (generated) return { degrees: generated, source: 'grammar' }
   if (cliche) return { degrees: cliche, source: 'cliche' }
   throw new Error(`Sem vocabulário para o nível ${level} em tom ${mode === 'major' ? 'maior' : 'menor'}`)
@@ -151,6 +177,15 @@ export function eligibleKeys(level: Level, preferredKeys: readonly Key[]): Key[]
   return eligible.length > 0 ? eligible : [{ tonic: 0, mode: 'major' }]
 }
 
-export function pickKey(level: Level, preferredKeys: readonly Key[], rng: Rng = Math.random): Key {
-  return pick(rng, eligibleKeys(level, preferredKeys))
+/** Sorteia o tom entre os possíveis, com peso maior nos que o usuário mais erra. */
+export function pickKey(
+  level: Level,
+  preferredKeys: readonly Key[],
+  rng: Rng = Math.random,
+  keyWeight: (name: string) => number = UNIFORM_WEIGHTS.key,
+): Key {
+  return weightedPick(
+    rng,
+    eligibleKeys(level, preferredKeys).map((key) => [key, keyWeight(keyName(key))] as const),
+  )
 }
