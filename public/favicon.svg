@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A boca do cavaquinho com as quatro cordas. Mesmo desenho de scripts/make-icons.mjs. -->
+  <defs>
+    <clipPath id="hole">
+      <circle cx="256" cy="256" r="122" />
+    </clipPath>
+    <clipPath id="body">
+      <rect width="512" height="512" rx="112" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#body)">
+    <rect width="512" height="512" fill="#e3a52a" />
+    <circle cx="256" cy="256" r="160" fill="none" stroke="#bd8014" stroke-width="12" />
+    <g fill="#1d1a16">
+      <rect x="183" width="14" height="512" />
+      <rect x="227" width="14" height="512" />
+      <rect x="271" width="14" height="512" />
+      <rect x="315" width="14" height="512" />
+      <circle cx="256" cy="256" r="122" />
+    </g>
+    <g fill="#fff6df" clip-path="url(#hole)">
+      <rect x="183" width="14" height="512" />
+      <rect x="227" width="14" height="512" />
+      <rect x="271" width="14" height="512" />
+      <rect x="315" width="14" height="512" />
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Treino de ouvido para cavaquinho: achar o tom e conduzir o resto pelo campo harmônico."
+    />
+    <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)" data-scheme="light" />
+    <meta name="theme-color" content="#14120f" media="(prefers-color-scheme: dark)" data-scheme="dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <title>De Ouvido</title>
+    <script>
+      // Aplica o tema escolhido em Ajustes antes da primeira pintura (evita piscar).
+      try {
+        var theme = localStorage.getItem('deouvido.theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
