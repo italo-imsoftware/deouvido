@@ -7,6 +7,7 @@ import {
   accuracyByKey,
   accuracyByLevel,
   accuracyByModule,
+  accuracyBySong,
   confusionPairs,
   helpPerAnswer,
   keyErrorCounts,
@@ -409,5 +410,57 @@ describe('regra de avanço de nível (SPEC 2)', () => {
   it('aceita outra regra', () => {
     const attempts = level1([28, 29], 3, 10)
     expect(levelProgress(attempts, 'degrees', 1, { minAccuracy: 0.7, window: 10, minDays: 2 }).ready).toBe(true)
+  })
+
+  it('em "Qual é o tom?", respostas com música real não contam para o nível da cadência', () => {
+    const real = many(30, (index) => ({
+      module: 'key',
+      kind: undefined,
+      source: 'song',
+      songId: 'm1',
+      level: 1,
+      at: on([27, 28, 29][index % 3], 10, index),
+    }))
+    expect(levelProgress(real, 'key', 1)).toMatchObject({ total: 0, ready: false })
+
+    const synth = real.map((item) => ({ ...item, source: 'synth' as const, songId: undefined }))
+    expect(levelProgress(synth, 'key', 1)).toMatchObject({ total: 30, ready: true })
+    // Misturadas, só as sintetizadas entram na janela.
+    expect(levelProgress([...synth.slice(0, 12), ...real], 'key', 1)).toMatchObject({ total: 12, ready: false })
+  })
+})
+
+describe('músicas trabalhadas (SPEC 10.4)', () => {
+  const real = (songId: string, day: number, correct: boolean, minute = 0): Attempt =>
+    attempt({ module: 'key', kind: undefined, source: 'song', songId, at: on(day, 10, minute), correct, expected: 'D:major' })
+
+  it('acerto por música, da trabalhada mais recentemente para a mais antiga', () => {
+    const attempts = [
+      real('samba', 27, false),
+      real('samba', 28, true),
+      real('samba', 29, true),
+      real('choro', 30, false),
+      real('valsa', 26, true),
+    ]
+    expect(accuracyBySong(attempts)).toEqual([
+      { songId: 'choro', lastAt: on(30), total: 1, correct: 0, accuracy: 0 },
+      { songId: 'samba', lastAt: on(29), total: 3, correct: 2, accuracy: 2 / 3 },
+      { songId: 'valsa', lastAt: on(26), total: 1, correct: 1, accuracy: 1 },
+    ])
+  })
+
+  it('só entram as respostas com música: as sintetizadas e as sem música ficam de fora', () => {
+    const attempts = [
+      attempt({ module: 'key', kind: undefined, expected: 'D:major' }),
+      attempt({ module: 'key', kind: undefined, source: 'song', expected: 'D:major' }),
+      attempt(),
+    ]
+    expect(accuracyBySong(attempts)).toEqual([])
+  })
+
+  it('olha só as últimas 30 respostas de cada música', () => {
+    const old = many(10, (index) => real('samba', 1, false, index))
+    const recent = many(30, (index) => real('samba', 20, true, index))
+    expect(accuracyBySong([...old, ...recent])).toMatchObject([{ songId: 'samba', total: 30, correct: 30, accuracy: 1 }])
   })
 })

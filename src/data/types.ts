@@ -49,6 +49,59 @@ export interface Attempt {
   kind?: AttemptKind
 }
 
+/** Um acorde do gabarito: o grau e, quando marcado, o tempo em que ele entra. */
+export interface ChordEvent {
+  /** "I", "IIm", "V7", "VI7", "bVII", "IVm". */
+  degree: string
+  /** Segundo em que o acorde entra. Vem do modo de marcação (M5). */
+  t?: number
+}
+
+export interface Section {
+  id: string
+  /** "Introdução", "Parte A", "Refrão". */
+  name: string
+  /** Só se a seção modula. */
+  key?: Key
+  /** Em segundos. */
+  start?: number
+  end?: number
+  chords: ChordEvent[]
+}
+
+/** O player incorporado toca esta gravação? `unknown` enquanto ninguém tentou. */
+export type Playable = 'ok' | 'blocked' | 'unknown'
+
+/**
+ * Uma música da biblioteca (SPEC, seções 8.3 e 9). O gabarito tem só tom, nomes
+ * de seção e graus: letra nunca é guardada.
+ */
+export interface Song {
+  id: string
+  title: string
+  artist?: string
+  /** Vídeo do YouTube: 11 caracteres. */
+  videoId: string
+  /** Tom da gravação desse vídeo. */
+  key?: Key
+  /** Trecho para "Qual é o tom?", em segundos. */
+  excerpt?: { start: number; end?: number }
+  sections: Section[]
+  /** O usuário conferiu o gabarito tocando junto. */
+  verified: boolean
+  /** De onde veio o gabarito: "cifra", "informado por mim". */
+  source?: string
+  playable: Playable
+  /**
+   * Quando `playable` foi observado (ISO 8601). Extensão ao modelo da SPEC: a
+   * observação vale por 30 dias e depois volta a `unknown`, porque o dono do
+   * vídeo pode mudar a permissão.
+   */
+  playableAt?: string
+  /** Quando a música entrou na biblioteca (ISO 8601). Extensão ao modelo da SPEC. */
+  addedAt?: string
+}
+
 export interface Settings {
   level: Record<ModuleId, Level>
   preferredKeys: Key[]

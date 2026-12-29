@@ -1,7 +1,7 @@
 {
   "name": "de-ouvido",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Treino de ouvido para cavaquinho: achar o tom e conduzir pelo campo harmônico.",
   "type": "module",
   "scripts": {

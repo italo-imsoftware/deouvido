@@ -12,12 +12,14 @@ interface ExerciseHeaderProps {
   title: string
   /** Informação à direita: tempo, placar, número da sequência. */
   children?: ReactNode
+  /** Para onde o "fechar" leva, quando não é a lista de treinos. */
+  close?: { href: string; label: string }
 }
 
-export function ExerciseHeader({ title, children }: ExerciseHeaderProps) {
+export function ExerciseHeader({ title, children, close }: ExerciseHeaderProps) {
   return (
     <header className="exercise__bar">
-      <a className="icon-btn" href={routeHref('treinar')} aria-label="Fechar e voltar aos treinos">
+      <a className="icon-btn" href={close?.href ?? routeHref('treinar')} aria-label={close?.label ?? 'Fechar e voltar aos treinos'}>
         <CloseIcon />
       </a>
       <h1 className="exercise__title">{title}</h1>

@@ -6,8 +6,10 @@ import { HomeScreen } from '../screens/HomeScreen.tsx'
 import { KeyScreen } from '../screens/KeyScreen.tsx'
 import { ProgressScreen } from '../screens/ProgressScreen.tsx'
 import { SettingsScreen } from '../screens/SettingsScreen.tsx'
+import { SongScreen } from '../screens/SongScreen.tsx'
 import { SongsScreen } from '../screens/SongsScreen.tsx'
 import { TrainScreen } from '../screens/TrainScreen.tsx'
+import { useStorageStatus } from '../data/store.ts'
 import { HomeIcon, ProgressIcon, SettingsIcon, SongsIcon, TrainIcon } from './icons.tsx'
 import { usePwa } from './pwa.ts'
 import { ROUTES, routeHref, useRoute, type RouteId } from './routes.ts'
@@ -23,6 +25,7 @@ const NAV_ICONS: Record<RouteId, ReactNode> = {
 export default function App() {
   const route = useRoute()
   const pwa = usePwa()
+  const storage = useStorageStatus()
   const label = ROUTES.find((item) => item.id === route.id)!.label
   // Exercício aberto: tela inteira, sem a barra de abas.
   const immersive = route.exercise !== null
@@ -30,7 +33,7 @@ export default function App() {
   useEffect(() => {
     document.title = route.id === 'inicio' ? 'De Ouvido' : `${label} · De Ouvido`
     window.scrollTo(0, 0)
-  }, [route.id, route.exercise, label])
+  }, [route.id, route.exercise, route.songId, label])
 
   return (
     <div className={`app${immersive ? ' app--immersive' : ''}`}>
@@ -49,13 +52,30 @@ export default function App() {
       </nav>
 
       <main className="app__main">
+        {storage === 'blocked' && (
+          <p className="notice app__alert" role="status">
+            Para terminar de abrir, feche as outras abas ou janelas do De Ouvido. Uma delas está numa versão anterior do
+            app e segura os dados.
+          </p>
+        )}
+        {storage === 'stale' && (
+          <div className="notice app__alert stack" role="alert">
+            <span>O app foi atualizado em outra aba. Recarregue esta para continuar; até lá, nada do que for feito aqui fica salvo.</span>
+            <div className="notice__actions">
+              <button type="button" className="btn" onClick={() => window.location.reload()}>
+                Recarregar
+              </button>
+            </div>
+          </div>
+        )}
         {route.id === 'inicio' && <HomeScreen />}
         {route.id === 'treinar' && route.exercise === null && <TrainScreen />}
         {route.exercise === 'relampago' && <FlashScreen />}
         {route.exercise === 'graus' && <DegreesScreen />}
-        {route.exercise === 'tom' && <KeyScreen />}
+        {route.exercise === 'tom' && <KeyScreen songId={route.songId} />}
         {route.exercise === 'dia' && <DailyScreen />}
-        {route.id === 'musicas' && <SongsScreen />}
+        {route.id === 'musicas' && route.songId === null && <SongsScreen />}
+        {route.id === 'musicas' && route.songId !== null && <SongScreen key={route.songId} songId={route.songId} />}
         {route.id === 'evolucao' && <ProgressScreen />}
         {route.id === 'ajustes' && <SettingsScreen pwa={pwa} />}
       </main>

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { describeDelta, formatWhen, sessionName } from '../app/format.ts'
 import { ProgressIcon } from '../app/icons.tsx'
 import { useNow } from '../app/useNow.ts'
@@ -7,13 +7,15 @@ import { StatTile } from '../components/StatTile.tsx'
 import { MeterList } from '../components/charts/MeterList.tsx'
 import { WeeklyChart } from '../components/charts/WeeklyChart.tsx'
 import { summarizeSessions } from '../data/sessions.ts'
-import { useAttempts, useStorageStatus } from '../data/store.ts'
+import { useAttempts, useSongs, useStorageStatus } from '../data/store.ts'
 import type { Attempt } from '../data/types.ts'
+import { songLabel } from '../songs/song.ts'
 import {
   accuracyByDegree,
   accuracyByKey,
   accuracyByLevel,
   accuracyByModule,
+  accuracyBySong,
   confusionPairs,
   helpPerAnswer,
   keyErrorCounts,
@@ -39,6 +41,14 @@ const KEY_ERRORS: Record<string, { name: string; tip: string }> = {
   subdominant: { name: 'Subdominante', tip: 'O IV soa firme, mas a música não descansa nele.' },
   other: { name: 'Outro tom', tip: 'Cante a nota em que a música repousa e procure no braço.' },
 }
+
+/** "Qual é o tom?" é medido em separado com música real e com cadência: os tempos não se comparam. */
+const KEY_SOURCES = [
+  { source: 'song', label: 'Música real' },
+  { source: 'synth', label: 'Som sintetizado' },
+] as const
+
+type KeySource = (typeof KEY_SOURCES)[number]['source']
 
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`
@@ -76,13 +86,21 @@ function dashboard(attempts: readonly Attempt[], now: Date) {
     flashMs: medianResponseMs(attempts, 'flash'),
     degreesMs: medianResponseMs(attempts, 'degrees'),
     help: helpPerAnswer(attempts, 'degrees'),
-    keyMs: medianResponseMs(attempts, 'key'),
-    keyWeeks: weeklyResponseMs(attempts, 'key', WEEKS_SHOWN, now).map((week) => ({
-      start: week.start,
-      value: week.medianMs === null ? null : week.medianMs / 1000,
-      count: week.total,
-    })),
+    keyTime: KEY_SOURCES.map(({ source, label }) => {
+      const own = attempts.filter((attempt) => attempt.module === 'key' && attempt.source === source)
+      return {
+        source,
+        label,
+        medianMs: medianResponseMs(own, 'key'),
+        weeks: weeklyResponseMs(own, 'key', WEEKS_SHOWN, now).map((week) => ({
+          start: week.start,
+          value: week.medianMs === null ? null : week.medianMs / 1000,
+          count: week.total,
+        })),
+      }
+    }),
     keyErrors: keyErrorCounts(attempts),
+    songs: accuracyBySong(attempts),
     sessions: summarizeSessions(attempts),
   }
 }
@@ -90,9 +108,21 @@ function dashboard(attempts: readonly Attempt[], now: Date) {
 /** Painel de evolução (SPEC, seção 10.4). Tudo sai do registro de tentativas. */
 export function ProgressScreen() {
   const attempts = useAttempts()
+  const songs = useSongs()
   const storage = useStorageStatus()
   const now = useNow()
   const data = useMemo(() => dashboard(attempts, now), [attempts, now])
+  const [keySource, setKeySource] = useState<KeySource | null>(null)
+
+  // Tempo para achar o tom: só as origens que têm resposta; a música real vem na frente.
+  const keyTimes = data.keyTime.filter((item) => item.weeks.some((week) => week.value !== null))
+  const keyTime = keyTimes.find((item) => item.source === keySource) ?? keyTimes[0]
+
+  // Músicas trabalhadas: as que ainda estão na biblioteca.
+  const songRows = data.songs.flatMap((row) => {
+    const song = songs.find((item) => item.id === row.songId)
+    return song ? [{ ...row, name: songLabel(song) }] : []
+  })
   const { current, previous } = data.week
   // Sem nada na semana passada não há com o que comparar.
   const base = previous.total > 0 ? previous : null
@@ -253,11 +283,14 @@ export function ProgressScreen() {
                     <dd>{decimal(data.help.hints)}</dd>
                   </div>
                 )}
-                {data.keyMs !== null && (
-                  <div>
-                    <dt>Tempo para achar o tom</dt>
-                    <dd>{seconds(data.keyMs)}</dd>
-                  </div>
+                {data.keyTime.map(
+                  (item) =>
+                    item.medianMs !== null && (
+                      <div key={item.source}>
+                        <dt>Tempo para achar o tom, com {item.label.toLowerCase()}</dt>
+                        <dd>{seconds(item.medianMs)}</dd>
+                      </div>
+                    ),
                 )}
               </dl>
               <p className="muted small">Os tempos são medianas: metade das respostas foi mais rápida que isso.</p>
@@ -278,21 +311,60 @@ export function ProgressScreen() {
               <p className="muted small">Soma todos os treinos, nas últimas {WINDOW} respostas de cada nível.</p>
             </section>
 
-            {data.keyWeeks.some((week) => week.value !== null) && (
+            {songRows.length > 0 && (
+              <section className="card" aria-labelledby="songs-title">
+                <h2 className="card__title" id="songs-title">
+                  Músicas trabalhadas
+                </h2>
+                <MeterList
+                  caption="Acerto por música, da trabalhada mais recentemente para a mais antiga"
+                  rows={songRows.map((row) => ({
+                    id: row.songId,
+                    name: row.name,
+                    note: `${row.correct} de ${row.total} · ${formatWhen(row.lastAt, now)}`,
+                    value: row.accuracy,
+                  }))}
+                />
+                <p className="muted small">
+                  Acerto do tom nas últimas {WINDOW} respostas com cada música, da trabalhada mais recentemente para a mais
+                  antiga.
+                </p>
+              </section>
+            )}
+
+            {keyTime && (
               <section className="card" aria-labelledby="key-time-title">
                 <h2 className="card__title" id="key-time-title">
                   Tempo para achar o tom
                 </h2>
+                {keyTimes.length > 1 && (
+                  <div className="segmented" role="radiogroup" aria-label="Tempo para achar o tom com">
+                    {keyTimes.map((item) => (
+                      <label key={item.source} className="segmented__option">
+                        <input
+                          type="radio"
+                          name="key-time-source"
+                          checked={item.source === keyTime.source}
+                          onChange={() => setKeySource(item.source)}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <WeeklyChart
-                  weeks={data.keyWeeks}
-                  max={secondsAxisMax(Math.max(...data.keyWeeks.map((week) => week.value ?? 0)))}
+                  key={keyTime.source}
+                  weeks={keyTime.weeks}
+                  max={secondsAxisMax(Math.max(...keyTime.weeks.map((week) => week.value ?? 0)))}
                   format={wholeSeconds}
                   measure="Tempo"
                   unit={['tom', 'tons']}
                   empty="Nenhum tom"
                 />
                 <p className="muted small">
-                  Mediana de cada semana, do primeiro “Tocar” até conferir. Quanto mais baixo, mais rápido você achou a casa.
+                  {keyTimes.length === 1 && `Com ${keyTime.label.toLowerCase()}. `}
+                  Mediana de cada semana, de quando o som começa até conferir. Quanto mais baixo, mais rápido você achou a
+                  casa.
                 </p>
               </section>
             )}
@@ -324,7 +396,9 @@ export function ProgressScreen() {
                 {data.sessions.slice(0, SESSIONS_SHOWN).map((session) => (
                   <li key={session.sessionId}>
                     <span>
-                      <strong>{sessionName(session.module, session.kind)}</strong> · nível {session.level}
+                      <strong>{sessionName(session.module, session.kind)}</strong>
+                      {/* Com música real, o nível da cadência não diz nada sobre a sessão. */}
+                      {session.withSong > 0 ? ' · música real' : ` · nível ${session.level}`}
                       {isDailySession(session.sessionId) && ' · Treino do dia'}
                     </span>
                     <span className="muted small">

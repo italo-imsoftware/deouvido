@@ -1,7 +1,7 @@
 /**
  * Treino do dia (SPEC, seção 7): sessão guiada de 10 minutos, em três partes.
- * A terceira parte é de música real; enquanto não há músicas cadastradas, usa
- * "Qual é o tom?" com som sintetizado.
+ * A terceira parte é "Qual é o tom?": com música real quando há músicas com o
+ * tom cadastrado e rede; sem isso, com som sintetizado.
  */
 
 import type { Attempt, ModuleId } from '../data/types.ts'

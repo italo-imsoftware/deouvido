@@ -2,7 +2,7 @@
 
 App de treino de ouvido para cavaquinho: achar o tom e conduzir o resto pelo campo harmônico. PWA instalável, sem backend, com tudo guardado no aparelho. A especificação completa está em [SPEC.md](SPEC.md).
 
-**Estado:** marco M2. Funcionam o Campo harmônico relâmpago (M-A), o Treino de graus (M-B) e “Qual é o tom?” (M-C) com som sintetizado; o Treino do dia, que encadeia os três em 10 minutos; o painel de evolução; o sorteio que repete mais o que foi mais errado; e o backup em arquivo.
+**Estado:** marco M3. Funcionam o Campo harmônico relâmpago (M-A), o Treino de graus (M-B) e “Qual é o tom?” (M-C), com som sintetizado ou com música real; a biblioteca de músicas, tocadas pelo player do YouTube, com importação e exportação de pacotes; o Treino do dia, que encadeia os três treinos em 10 minutos; o painel de evolução; o sorteio que repete mais o que foi mais errado; e o backup em arquivo.
 
 **No ar:** https://italo-imsoftware.github.io/deouvido/
 
@@ -12,7 +12,7 @@ App de treino de ouvido para cavaquinho: achar o tom e conduzir o resto pelo cam
 |---|---|
 | `npm install` | Instala as dependências |
 | `npm run dev` | Servidor de desenvolvimento em `http://localhost:5173` (sem service worker) |
-| `npm test` | Testes do motor de teoria (tabelas 5.3 e 5.4 da spec), dos treinos, do áudio, das estatísticas, do registro de tentativas e do backup |
+| `npm test` | Testes do motor de teoria (tabelas 5.3 e 5.4 da spec), dos treinos, do áudio, das estatísticas, da biblioteca, dos pacotes, do banco (com a atualização de versão) e do backup |
 | `npm run build` | Confere os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` em `http://localhost:4173`, com service worker |
 | `npm run lint` | Oxlint |
@@ -28,6 +28,7 @@ vite.config.ts           Vite, React, PWA (manifest e service worker) e Vitest
 public/
   favicon.svg            ícone em SVG
   icons/                 ícones PNG do PWA (gerados por scripts/make-icons.mjs)
+  songs/                 pacotes de músicas que vêm com o app, listados em index.json
 scripts/make-icons.mjs   gera os PNG sem dependências
 src/
   main.tsx               monta o app
@@ -45,10 +46,18 @@ src/
     sequences.ts           sequências de quatro acordes (clichês + gramática funcional)
     flash.ts               perguntas do M-A
     degreesExercise.ts     montagem e correção do M-B (graus, função, clichês)
-    keyExercise.ts         montagem e correção do M-C sintetizado (cadência, tipo de erro)
+    keyExercise.ts         M-C: cadência sintetizada, correção e tipo de erro
+    songKey.ts             M-C com música real: quais músicas entram e em que ordem
     feedback.ts            texto de feedback e tipo de erro
     weights.ts             pesos do sorteio: o que foi mais errado aparece mais
     daily.ts               roteiro do Treino do dia
+  songs/                 músicas reais
+    link.ts                link colado → videoId
+    song.ts                estado da música, trecho do treino, disponibilidade no player
+    pack.ts                formato de pacote: leitura (só os campos do modelo) e exportação
+    appPacks.ts            pacotes que vêm com o app
+    youtube.ts             carregamento da IFrame Player API e leitura dos erros
+    usePlayer.ts           o player de uma gravação, como hook do React
   stats/                 estatísticas, todas derivadas do registro de tentativas
     stats.ts               acerto por grau, tom, treino e nível; pares trocados; tempos; semanas; sequência de dias
     advance.ts             regra para sugerir o nível seguinte
@@ -57,7 +66,7 @@ src/
     plan.ts                sequência de acordes → notas com tempo (baixo + batida)
     engine.ts              agenda as notas no relógio do áudio
   data/                  dados no aparelho (IndexedDB)
-    types.ts               modelo: tentativa, ajustes
+    types.ts               modelo: tentativa, música, ajustes
     db.ts                  banco e operações; validação dos ajustes
     store.ts               estado em memória usado pelas telas; exportar, importar e limpar
     backup.ts              formato do arquivo de backup e a leitura dele
@@ -69,8 +78,6 @@ src/
   styles/                tokens de design e CSS
 ```
 
-As pastas dos próximos marcos entram quando forem necessárias: `src/songs/` e `public/songs/` no M3.
-
 ## Posições dos acordes
 
 As digitações usadas no app ficam em [src/theory/positionOverrides.ts](src/theory/positionOverrides.ts), no formato `Am: '2212'` (casas da 4ª para a 1ª corda). Para trocar uma digitação, edite a linha. Acordes fora da lista usam o gerador, que prefere posições baixas com as quatro cordas soando.
@@ -79,9 +86,40 @@ As digitações usadas no app ficam em [src/theory/positionOverrides.ts](src/the
 
 As sequências prontas do Treino de graus ficam em [src/training/cliches.ts](src/training/cliches.ts), uma linha por clichê. Para acrescentar um, inclua a linha no nível em que todos os acordes dele já existem.
 
+## Músicas
+
+Cada música guarda o link (só o `videoId`), título, artista e o gabarito: tom da gravação, trecho do treino e, quando houver, seções com graus. **Letra nunca é guardada**: um campo de letra num arquivo de fora é descartado na leitura.
+
+O som vem do player incorporado do YouTube, que fica sempre visível. O app só manda tocar, pausar e mudar de ponto, e lê o tempo e o estado; não baixa nem analisa o áudio. Se o dono do vídeo não deixa tocar fora do YouTube, a música aparece como “Indisponível no player”, com a opção de trocar o link por outra versão. Essa marca vale por 30 dias e depois o app tenta de novo.
+
+### Pacotes
+
+Um pacote é um JSON com várias músicas:
+
+```json
+{
+  "pack": "pacote-01",
+  "songs": [{
+    "id": "exemplo",
+    "title": "Título",
+    "artist": "Artista",
+    "videoId": "XXXXXXXXXXX",
+    "key": { "tonic": 2, "mode": "major" },
+    "excerpt": { "start": 45 },
+    "verified": false,
+    "source": "cifra",
+    "sections": [{ "id": "refrao", "name": "Refrão", "chords": [{ "degree": "I" }, { "degree": "V7" }] }]
+  }]
+}
+```
+
+`tonic` vai de 0 (Dó) a 11 (Si). Só `title` e `videoId` são obrigatórios; `videoId` também aceita o link. O tom tem de ser o da gravação, que pode ser diferente do da cifra. Importar não mexe na música que já está na biblioteca com o mesmo `id`.
+
+Para um pacote vir junto com o app, ponha o arquivo em `public/songs/` e uma linha em `public/songs/index.json`: `{ "file": "pacote-01.json", "title": "Nome na tela", "songs": 8 }`. Os testes conferem os dois.
+
 ## Dados
 
-Tentativas e ajustes ficam só no aparelho, em IndexedDB. O registro de tentativas é só de inclusão: cada resposta é gravada na hora e nunca é alterada. Cada endereço (origem) tem o seu próprio banco, então trocar de endereço começa um histórico novo.
+Tentativas, músicas e ajustes ficam só no aparelho, em IndexedDB. O registro de tentativas é só de inclusão: cada resposta é gravada na hora e nunca é alterada. Cada endereço (origem) tem o seu próprio banco, então trocar de endereço começa um histórico novo.
 
 Todas as estatísticas do painel são calculadas na hora a partir das tentativas; nenhuma é gravada.
 
@@ -89,17 +127,17 @@ Todas as estatísticas do painel são calculadas na hora a partir das tentativas
 
 Em Ajustes → Backup:
 
-- **Exportar** baixa `de-ouvido-backup-AAAA-MM-DD.json`, com todas as tentativas e os ajustes.
-- **Importar** lê um arquivo desses. As tentativas se somam às que já existem (as repetidas são ignoradas, então importar duas vezes não duplica) e os ajustes passam a ser os do arquivo. Entradas ilegíveis são puladas e contadas; ajuste inválido volta ao valor de fábrica.
-- **Limpar tudo** apaga as tentativas e volta os ajustes de fábrica, depois de uma confirmação. É a única operação que remove tentativas.
+- **Exportar** baixa `de-ouvido-backup-AAAA-MM-DD.json`, com todas as tentativas, as músicas e os ajustes.
+- **Importar** lê um arquivo desses. As tentativas se somam às que já existem (as repetidas são ignoradas, então importar duas vezes não duplica); a música que já existe passa a ser a do arquivo; e os ajustes também. Backups do M2, sem músicas, continuam entrando. Entradas ilegíveis são puladas e contadas; ajuste inválido volta ao valor de fábrica.
+- **Limpar tudo** apaga as tentativas e as músicas e volta os ajustes de fábrica, depois de uma confirmação. É a única operação que remove tentativas.
 
-O formato do arquivo está em [src/data/backup.ts](src/data/backup.ts). As músicas entram no backup quando existirem (M3).
+O formato do arquivo está em [src/data/backup.ts](src/data/backup.ts).
 
 ## Regras de treino que dá para ajustar
 
 - **Sorteio ponderado** ([src/training/weights.ts](src/training/weights.ts)): peso de um item = 1 + 3 × taxa de erro nas últimas 20 tentativas dele; item que nunca apareceu entra com peso 2. Vale para tons, graus e clichês.
-- **Avanço de nível** ([src/stats/advance.ts](src/stats/advance.ts)): o app sugere o nível seguinte com 80% de acerto nas últimas 30 respostas do nível, em 3 dias diferentes. O acerto exigido muda em Ajustes (70, 80 ou 90%). O app só sugere; quem troca o nível é você.
-- **Treino do dia** ([src/training/daily.ts](src/training/daily.ts)): 2 min de relâmpago, 4 de graus e 4 de “Qual é o tom?”. A terceira parte passa a usar música real no M3.
+- **Avanço de nível** ([src/stats/advance.ts](src/stats/advance.ts)): o app sugere o nível seguinte com 80% de acerto nas últimas 30 respostas do nível, em 3 dias diferentes. Em “Qual é o tom?”, só contam as respostas com som sintetizado. O acerto exigido muda em Ajustes (70, 80 ou 90%). O app só sugere; quem troca o nível é você.
+- **Treino do dia** ([src/training/daily.ts](src/training/daily.ts)): 2 min de relâmpago, 4 de graus e 4 de “Qual é o tom?”. Com internet e músicas com o tom cadastrado, a terceira parte é de música real; sem isso, de cadências.
 
 ## Publicação
 
@@ -121,4 +159,4 @@ Qualquer hospedagem estática com HTTPS serve: publique o conteúdo de `dist/`. 
 BASE_PATH=/deouvido/ npm run build
 ```
 
-O servidor não pode enviar `Referrer-Policy: no-referrer`, porque o player do YouTube (marco M3) precisa do cabeçalho Referer.
+O servidor não pode enviar `Referrer-Policy: no-referrer`, porque o player do YouTube precisa do cabeçalho Referer (sem ele, erro 153).

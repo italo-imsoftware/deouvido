@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { MAX_IMPORT_BYTES, downloadJson, plural } from '../app/files.ts'
 import { PlayIcon, StopIcon } from '../app/icons.tsx'
 import type { OfflineStatus, PwaState } from '../app/pwa.ts'
 import { useTheme, type ThemeChoice } from '../app/theme.ts'
@@ -6,7 +7,7 @@ import { planSequence, voiceChord } from '../audio/plan.ts'
 import type { TimbreId } from '../audio/pluck.ts'
 import { usePlayback } from '../audio/usePlayback.ts'
 import { backupFileName, parseBackup } from '../data/backup.ts'
-import { eraseAllData, exportBackup, importBackup, updateSettings, useAttempts, useSettings } from '../data/store.ts'
+import { eraseAllData, exportBackup, importBackup, updateSettings, useAttempts, useSettings, useSongs } from '../data/store.ts'
 import { ALL_KEYS, keyName, keyNamePt, sameKey, type Key } from '../theory/index.ts'
 
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
@@ -30,11 +31,13 @@ const OFFLINE_TEXT: Record<OfflineStatus, string> = {
   unsupported: 'Precisa de HTTPS',
 }
 
-/** Um backup de anos de treino diário não chega perto disto; o limite evita abrir por engano um vídeo. */
-const MAX_BACKUP_BYTES = 100 * 1024 * 1024
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
+/** Pergunta de confirmação de "Limpar tudo", dizendo o que vai embora. */
+function eraseQuestion(attempts: number, songs: number): string {
+  const parts: string[] = []
+  if (attempts > 0) parts.push(attempts === 1 ? 'a única tentativa' : `as ${attempts} tentativas`)
+  if (songs > 0) parts.push(songs === 1 ? 'a única música' : `as ${songs} músicas`)
+  if (parts.length === 0) return 'Voltar os ajustes de fábrica?'
+  return `Apagar ${parts.join(' e ')} e voltar os ajustes de fábrica?`
 }
 
 interface SettingsScreenProps {
@@ -47,6 +50,7 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
   const playback = usePlayback()
 
   const attemptCount = useAttempts().length
+  const songCount = useSongs().length
   const fileInput = useRef<HTMLInputElement>(null)
   const [backupStatus, setBackupStatus] = useState<string | null>(null)
   const [confirmErase, setConfirmErase] = useState(false)
@@ -54,19 +58,14 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
   const exportFile = () => {
     const backup = exportBackup()
     const name = backupFileName()
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = name
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setBackupStatus(`Backup com ${plural(backup.attempts.length, 'tentativa', 'tentativas')}. Procure ${name} nos downloads.`)
+    downloadJson(name, backup)
+    setBackupStatus(
+      `Backup com ${plural(backup.attempts.length, 'tentativa', 'tentativas')} e ${plural(backup.songs.length, 'música', 'músicas')}. Procure ${name} nos downloads.`,
+    )
   }
 
   const importFile = async (file: File) => {
-    if (file.size > MAX_BACKUP_BYTES) {
+    if (file.size > MAX_IMPORT_BYTES) {
       setBackupStatus('Este arquivo é grande demais para ser um backup do De Ouvido.')
       return
     }
@@ -76,14 +75,17 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
         setBackupStatus(parsed.error)
         return
       }
-      const { added, alreadyThere } = await importBackup(parsed.backup)
+      const { added, alreadyThere, songsAdded, songsReplaced } = await importBackup(parsed.backup)
       const repeated = alreadyThere > 0 ? `; ${plural(alreadyThere, 'já estava aqui', 'já estavam aqui')}` : ''
-      const skipped =
-        parsed.skipped > 0
-          ? ` ${plural(parsed.skipped, 'entrada ilegível foi ignorada', 'entradas ilegíveis foram ignoradas')}.`
+      // Backup de antes das músicas não fala delas.
+      const songs =
+        songsAdded + songsReplaced > 0
+          ? ` ${plural(songsAdded, 'música nova', 'músicas novas')}${songsReplaced > 0 ? `; ${plural(songsReplaced, 'que já estava aqui passou a ser a do arquivo', 'que já estavam aqui passaram a ser as do arquivo')}` : ''}.`
           : ''
+      const unread = parsed.skipped + parsed.skippedSongs
+      const skipped = unread > 0 ? ` ${plural(unread, 'entrada ilegível foi ignorada', 'entradas ilegíveis foram ignoradas')}.` : ''
       setBackupStatus(
-        `Importado: ${plural(added, 'tentativa nova', 'tentativas novas')}${repeated}.${skipped} Os ajustes passaram a ser os do arquivo.`,
+        `Importado: ${plural(added, 'tentativa nova', 'tentativas novas')}${repeated}.${songs}${skipped} Os ajustes passaram a ser os do arquivo.`,
       )
     } catch {
       setBackupStatus('Não deu para importar: o navegador não deixou gravar no aparelho.')
@@ -93,7 +95,7 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
   const eraseAll = async () => {
     try {
       await eraseAllData()
-      setBackupStatus('Tudo apagado. Os ajustes voltaram aos de fábrica.')
+      setBackupStatus('Tudo apagado: tentativas e músicas. Os ajustes voltaram aos de fábrica.')
     } catch {
       setBackupStatus('Não deu para apagar: o navegador não deixou mexer nos dados.')
     }
@@ -262,8 +264,8 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
           </h2>
           <div className="setting setting--stack">
             <span className="muted small">
-              Tentativas e ajustes ficam só neste aparelho. O backup é um arquivo que você guarda onde quiser e pode
-              importar de volta, aqui ou em outro aparelho.
+              Tentativas, músicas e ajustes ficam só neste aparelho. O backup é um arquivo que você guarda onde quiser e
+              pode importar de volta, aqui ou em outro aparelho.
             </span>
             <div className="btn-row">
               <button type="button" className="btn" onClick={exportFile}>
@@ -293,11 +295,7 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
           <div className="setting setting--stack">
             {confirmErase ? (
               <>
-                <span className="setting__label">
-                  {attemptCount === 0
-                    ? 'Voltar os ajustes de fábrica?'
-                    : `Apagar ${attemptCount === 1 ? 'a única tentativa' : `as ${attemptCount} tentativas`} e voltar os ajustes de fábrica?`}
-                </span>
+                <span className="setting__label">{eraseQuestion(attemptCount, songCount)}</span>
                 <span className="muted small">Não tem como desfazer. Para guardar o que há, exporte antes.</span>
                 <div className="btn-row">
                   <button type="button" className="btn" onClick={() => setConfirmErase(false)}>
@@ -354,14 +352,15 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
           </div>
           <div className="setting">
             <span className="setting__label">Versão</span>
-            <span className="setting__value">{__APP_VERSION__} · marco M2</span>
+            <span className="setting__value">{__APP_VERSION__} · marco M3</span>
           </div>
         </section>
       </div>
 
       <p className="muted small">
-        Sem login, sem analytics e sem coleta de dados: tentativas e ajustes ficam só neste aparelho. O nível de cada
-        treino é escolhido na abertura dele. Afinação e exibição em graus ou nomes entram nos próximos marcos.
+        Sem login, sem analytics e sem coleta de dados: tentativas, músicas e ajustes ficam só neste aparelho. O único
+        serviço de fora é o YouTube, quando você toca uma música real. O nível de cada treino é escolhido na abertura
+        dele. Afinação e exibição em graus ou nomes entram nos próximos marcos.
       </p>
     </div>
   )

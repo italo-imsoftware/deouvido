@@ -13,6 +13,8 @@ export interface SessionSummary {
   endedAt: string
   total: number
   correct: number
+  /** Respostas da sessão dadas com música real. */
+  withSong: number
 }
 
 /** Agrupa as tentativas por sessão. Devolve da sessão mais recente para a mais antiga. */
@@ -30,10 +32,12 @@ export function summarizeSessions(attempts: readonly Attempt[]): SessionSummary[
         endedAt: attempt.at,
         total: 1,
         correct: attempt.correct ? 1 : 0,
+        withSong: attempt.source === 'song' ? 1 : 0,
       })
       continue
     }
     session.total += 1
+    if (attempt.source === 'song') session.withSong += 1
     if (attempt.correct) session.correct += 1
     if (attempt.at < session.startedAt) session.startedAt = attempt.at
     if (attempt.at > session.endedAt) session.endedAt = attempt.at

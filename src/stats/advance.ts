@@ -35,7 +35,9 @@ export function levelProgress(
   rule: AdvanceRule = DEFAULT_ADVANCE_RULE,
 ): LevelProgress {
   const recent = attempts
-    .filter((attempt) => attempt.module === module && attempt.level === level)
+    // Em "Qual é o tom?" o nível escolhe a cadência sintetizada. As respostas com
+    // música real ficam de fora: com poucas músicas, o tom acaba decorado.
+    .filter((attempt) => attempt.module === module && attempt.level === level && !(module === 'key' && attempt.source === 'song'))
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
     .slice(-rule.window)
   const correct = recent.filter((attempt) => attempt.correct).length

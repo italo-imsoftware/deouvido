@@ -1,13 +1,15 @@
 /**
- * Backup (SPEC, seção 10.5): tudo o que o app guarda, num arquivo JSON.
- * Hoje são as tentativas e os ajustes; as músicas entram quando existirem.
+ * Backup (SPEC, seção 10.5): tudo o que o app guarda, num arquivo JSON:
+ * tentativas, músicas e ajustes.
  */
 
+import { readSongList } from '../songs/pack.ts'
 import { mergeSettings } from './db.ts'
-import type { Attempt, Settings } from './types.ts'
+import type { Attempt, Settings, Song } from './types.ts'
 
 export const BACKUP_FORMAT = 'de-ouvido-backup'
-export const BACKUP_VERSION = 1
+/** 1: tentativas e ajustes (M2). 2: também as músicas (M3). Um arquivo da versão 1 continua entrando. */
+export const BACKUP_VERSION = 2
 
 export interface Backup {
   format: typeof BACKUP_FORMAT
@@ -15,16 +17,24 @@ export interface Backup {
   /** ISO 8601. */
   exportedAt: string
   attempts: Attempt[]
+  songs: Song[]
   settings: Settings
 }
 
-export function createBackup(attempts: readonly Attempt[], settings: Settings, now: Date = new Date()): Backup {
+export interface BackupContent {
+  attempts: readonly Attempt[]
+  songs: readonly Song[]
+  settings: Settings
+}
+
+export function createBackup(content: BackupContent, now: Date = new Date()): Backup {
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
-    attempts: [...attempts],
-    settings,
+    attempts: [...content.attempts],
+    songs: [...content.songs],
+    settings: content.settings,
   }
 }
 
@@ -86,7 +96,14 @@ function readAttempt(value: unknown): Attempt | null {
 }
 
 export type ParsedBackup =
-  | { ok: true; backup: Backup; /** Tentativas do arquivo que não puderam ser lidas. */ skipped: number }
+  | {
+      ok: true
+      backup: Backup
+      /** Tentativas do arquivo que não puderam ser lidas. */
+      skipped: number
+      /** Músicas do arquivo que não puderam ser lidas, ou que vieram repetidas. */
+      skippedSongs: number
+    }
   | { ok: false; error: string }
 
 /** Lê o texto de um arquivo de backup. Entradas ilegíveis são puladas e contadas. */
@@ -108,14 +125,18 @@ export function parseBackup(text: string): ParsedBackup {
   }
 
   const attempts = data.attempts.map(readAttempt).filter((attempt) => attempt !== null)
+  // Backups da versão 1 não têm músicas.
+  const songs = readSongList(Array.isArray(data.songs) ? data.songs : [])
   return {
     ok: true,
     skipped: data.attempts.length - attempts.length,
+    skippedSongs: songs.skipped,
     backup: {
       format: BACKUP_FORMAT,
       version: data.version,
       exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '',
       attempts,
+      songs: songs.songs,
       // Ajustes ausentes ou incompletos são completados com os de fábrica.
       settings: mergeSettings(data.settings),
     },

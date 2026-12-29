@@ -1,4 +1,6 @@
 export interface MeterRow {
+  /** Identifica a linha quando dois nomes podem ser iguais. Sem ele, vale o nome. */
+  id?: string
   name: string
   /** Observação abaixo do nome, como "25 de 30". */
   note?: string
@@ -25,7 +27,7 @@ export function MeterList({ caption, rows }: MeterListProps) {
         {rows.map((row) => {
           const percent = Math.round(row.value * 100)
           return (
-            <tr key={row.name}>
+            <tr key={row.id ?? row.name}>
               <th scope="row">
                 {row.name}
                 {row.note && <span className="meters__note">{row.note}</span>}

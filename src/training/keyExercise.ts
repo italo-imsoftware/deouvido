@@ -1,6 +1,7 @@
 /**
- * "Qual é o tom?" (M-C), versão sintetizada: o app toca uma cadência em tom
- * sorteado e o usuário responde a tônica e o modo.
+ * "Qual é o tom?" (M-C): o usuário ouve, procura a casa no instrumento e
+ * responde a tônica e o modo. Aqui ficam a versão sintetizada (o app toca uma
+ * cadência em tom sorteado) e a correção, que é a mesma com música real.
  */
 
 import {
@@ -87,9 +88,11 @@ export function keyFeedback(result: KeyResult): string {
 export interface KeyAttemptContext {
   sessionId: string
   level: Level
-  /** Tempo para achar o tom: do primeiro "Tocar" até conferir. */
+  /** Tempo para achar o tom: de quando o som começa até conferir. */
   responseMs: number
   replays: number
+  /** Presente quando a resposta foi sobre uma música da biblioteca. */
+  songId?: string
 }
 
 /** Campos da tentativa de uma resposta de tom. O esperado e o respondido vão como "D:major". */
@@ -97,7 +100,7 @@ export function keyAttempt(result: KeyResult, context: KeyAttemptContext): Omit<
   return {
     sessionId: context.sessionId,
     module: 'key',
-    source: 'synth',
+    ...(context.songId ? { source: 'song' as const, songId: context.songId } : { source: 'synth' as const }),
     key: result.expected,
     level: context.level,
     expected: keyId(result.expected),

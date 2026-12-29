@@ -136,6 +136,28 @@ export function keyErrorCounts(attempts: readonly Attempt[], recent = 100): KeyE
   return [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count)
 }
 
+export interface SongRate extends Rate {
+  songId: string
+  /** ISO 8601 da resposta mais recente com a música. */
+  lastAt: string
+}
+
+/**
+ * Músicas trabalhadas (SPEC 10.4): acerto nas últimas respostas de cada
+ * música, da trabalhada mais recentemente para a mais antiga.
+ */
+export function accuracyBySong(attempts: readonly Attempt[]): SongRate[] {
+  const songIdOf = (attempt: Attempt) => (attempt.source === 'song' && attempt.songId ? attempt.songId : null)
+  const lastAt = new Map<string, string>()
+  for (const attempt of attempts) {
+    const songId = songIdOf(attempt)
+    if (songId !== null && attempt.at > (lastAt.get(songId) ?? '')) lastAt.set(songId, attempt.at)
+  }
+  return accuracyBy(attempts, songIdOf)
+    .map(({ key, ...rate }) => ({ songId: key, lastAt: lastAt.get(key)!, ...rate }))
+    .sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0))
+}
+
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null
   const sorted = [...values].sort((a, b) => a - b)

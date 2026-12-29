@@ -3,14 +3,18 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   closeDatabase,
+  deleteSong,
+  eraseEverything,
   insertAttempts,
   mergeSettings,
   readAttempts,
   readSettings,
+  readSongs,
   writeSettings,
+  writeSongs,
 } from './db.ts'
 import { lastSessionOf, summarizeSessions } from './sessions.ts'
-import type { Attempt } from './types.ts'
+import type { Attempt, Song } from './types.ts'
 
 let counter = 0
 
@@ -74,6 +78,62 @@ describe('registro de tentativas', () => {
     const before = (await readAttempts()).length
     await insertAttempts([])
     expect((await readAttempts()).length).toBe(before)
+  })
+})
+
+describe('músicas', () => {
+  const song = (fields: Partial<Song> = {}): Song => ({
+    id: 'm1',
+    title: 'Exemplo',
+    videoId: 'M7lc1UVf-VE',
+    sections: [],
+    verified: false,
+    playable: 'unknown',
+    ...fields,
+  })
+
+  it('começa sem músicas', async () => {
+    expect(await readSongs()).toEqual([])
+  })
+
+  it('as músicas continuam gravadas depois de fechar e reabrir o banco', async () => {
+    const first = song()
+    const second = song({
+      id: 'm2',
+      title: 'Outra',
+      artist: 'Fulano',
+      key: { tonic: 9, mode: 'minor' },
+      excerpt: { start: 30 },
+      sections: [{ id: 'a', name: 'Parte A', chords: [{ degree: 'Im' }, { degree: 'V7', t: 12.5 }] }],
+      verified: true,
+    })
+    await writeSongs([first, second])
+    await closeDatabase()
+    expect((await readSongs()).sort((a, b) => a.id.localeCompare(b.id))).toEqual([first, second])
+  })
+
+  it('gravar de novo a mesma música substitui a anterior', async () => {
+    await writeSongs([song({ title: 'Título corrigido', key: { tonic: 2, mode: 'major' } })])
+    const stored = (await readSongs()).find((item) => item.id === 'm1')
+    expect(stored).toEqual(song({ title: 'Título corrigido', key: { tonic: 2, mode: 'major' } }))
+    expect(await readSongs()).toHaveLength(2)
+  })
+
+  it('apaga uma música sem mexer nas outras nem nas tentativas', async () => {
+    const attemptsBefore = await readAttempts()
+    await deleteSong('m1')
+    expect((await readSongs()).map((item) => item.id)).toEqual(['m2'])
+    await deleteSong('não-existe')
+    expect(await readSongs()).toHaveLength(1)
+    expect(await readAttempts()).toEqual(attemptsBefore)
+  })
+
+  it('"limpar tudo" leva as músicas junto', async () => {
+    await writeSettings({ ...DEFAULT_SETTINGS, bassVolume: 0.1 })
+    await eraseEverything()
+    expect(await readSongs()).toEqual([])
+    expect(await readAttempts()).toEqual([])
+    expect(await readSettings()).toEqual(DEFAULT_SETTINGS)
   })
 })
 
@@ -157,6 +217,19 @@ describe('resumo de sessões', () => {
       endedAt: '2026-12-01T10:00:05.000Z',
     })
     expect(sessions[0]).toMatchObject({ module: 'degrees', kind: 'degree', level: 2, total: 1, correct: 1 })
+  })
+
+  it('conta as respostas dadas com música real', () => {
+    const sessions = summarizeSessions([
+      attempt({ sessionId: 'real', module: 'key', source: 'song', songId: 'm1', at: '2026-12-03T10:00:00.000Z' }),
+      attempt({ sessionId: 'real', module: 'key', source: 'song', songId: 'm2', at: '2026-12-03T10:01:00.000Z' }),
+      attempt({ sessionId: 'real', module: 'key', at: '2026-12-03T10:02:00.000Z' }),
+      attempt({ sessionId: 'sint', module: 'key', at: '2026-12-02T10:00:00.000Z' }),
+    ])
+    expect(sessions.map((session) => [session.sessionId, session.total, session.withSong])).toEqual([
+      ['real', 3, 2],
+      ['sint', 1, 0],
+    ])
   })
 
   it('acha a última sessão de cada módulo', () => {

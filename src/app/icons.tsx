@@ -85,6 +85,23 @@ export function CloseIcon({ size }: IconProps) {
   )
 }
 
+export function BackIcon({ size }: IconProps) {
+  return (
+    <Icon size={size}>
+      <path d="M14.5 6 8.5 12l6 6" />
+    </Icon>
+  )
+}
+
+export function PauseIcon({ size }: IconProps) {
+  return (
+    <Icon size={size}>
+      <rect x="6.5" y="5.5" width="3.5" height="13" rx="1" fill="currentColor" />
+      <rect x="14" y="5.5" width="3.5" height="13" rx="1" fill="currentColor" />
+    </Icon>
+  )
+}
+
 export function CheckIcon({ size }: IconProps) {
   return (
     <Icon size={size}>

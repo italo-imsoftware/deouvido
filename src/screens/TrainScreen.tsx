@@ -38,7 +38,7 @@ const MODULES: ModuleInfo[] = [
   {
     code: 'M-C',
     title: 'Qual é o tom?',
-    text: 'Ouça uma cadência, procure a casa no instrumento e responda: a nota e se é maior ou menor. Por enquanto com som sintetizado; com música real, no M3.',
+    text: 'Ouça um trecho de uma música sua, ou uma cadência do app, procure a casa no instrumento e responda: a nota e se é maior ou menor.',
     pillars: ['Achar a casa'],
     exercise: 'tom',
     module: 'key',

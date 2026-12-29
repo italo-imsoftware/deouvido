@@ -125,4 +125,28 @@ describe('tentativa', () => {
     expect(fields).toMatchObject({ expected: 'F#:minor', answered: 'F#:minor', correct: true })
     expect(fields.errorKind).toBeUndefined()
   })
+
+  it('com música real, a tentativa leva a música e a origem; o tipo de erro é o mesmo (aceite do M3)', () => {
+    const withSong = { ...context, songId: 'm1' }
+    expect(keyAttempt(gradeKey(key('D'), key('A')), withSong)).toEqual({
+      sessionId: 'k1',
+      module: 'key',
+      source: 'song',
+      songId: 'm1',
+      key: key('D'),
+      level: 2,
+      expected: 'D:major',
+      answered: 'A:major',
+      correct: false,
+      errorKind: 'dominant',
+      responseMs: 23_400,
+      replays: 3,
+      hints: 0,
+    })
+    expect(keyAttempt(gradeKey(key('D'), key('Bm')), withSong).errorKind).toBe('relative')
+    expect(keyAttempt(gradeKey(key('D'), key('Dm')), withSong).errorKind).toBe('parallel')
+    expect(keyAttempt(gradeKey(key('D'), key('G')), withSong).errorKind).toBe('subdominant')
+    expect(keyAttempt(gradeKey(key('D'), key('F')), withSong).errorKind).toBe('other')
+    expect('songId' in keyAttempt(gradeKey(key('D'), key('D')), context)).toBe(false)
+  })
 })

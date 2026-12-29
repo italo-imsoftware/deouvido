@@ -38,8 +38,8 @@ export default defineConfig({
       },
       workbox: {
         // O plugin já acrescenta o manifest, os ícones dele e os `includeAssets`.
-        // Quando houver pacotes em public/songs (M3), incluir 'songs/**/*.json' aqui.
-        globPatterns: ['**/*.{js,css,html}'],
+        // Os pacotes de músicas de public/songs também ficam guardados, para importar sem rede.
+        globPatterns: ['**/*.{js,css,html}', 'songs/*.json'],
         cleanupOutdatedCaches: true,
       },
     }),

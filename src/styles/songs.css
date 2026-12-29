@@ -1,0 +1,243 @@
+/* Músicas: player do YouTube, biblioteca, página da música e formulários. */
+
+/* ---------- Player ---------- */
+
+/*
+ * O player fica sempre visível, com pelo menos 200 × 200 px e sem nada na
+ * frente (SPEC, seção 8.2). Os cantos são retos de propósito: arredondar
+ * recortaria um pedaço do vídeo.
+ */
+.player {
+  position: relative;
+  width: 100%;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+/* Texto de espera: fica atrás do player e some quando ele está pronto. */
+.player__wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: #d8d2c6;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.player__frame {
+  position: absolute;
+  inset: 0;
+}
+
+.player__frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---------- Avisos com ações ---------- */
+
+.notice.stack {
+  gap: 10px;
+}
+
+.notice strong {
+  color: var(--ink);
+}
+
+.notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app__alert {
+  margin-bottom: 16px;
+}
+
+/* ---------- Formulários ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  font-weight: 650;
+}
+
+/* Dois botões lado a lado num cartão estreito: menos respiro, para o texto caber em uma linha. */
+.btn-row .btn {
+  padding-inline: 12px;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 14px;
+  background: var(--bg);
+  color: var(--ink);
+  /* A borda do campo precisa aparecer: usa a tinta fraca, e não a linha dos cartões. */
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius-m);
+  /* 16 px: o celular não aproxima a tela ao focar o campo. */
+  font-size: 1rem;
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+}
+
+/* ---------- Biblioteca ---------- */
+
+.song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  text-decoration: none;
+}
+
+/* No celular as etiquetas ficam sempre embaixo do título, para a lista não alternar de formato. */
+.song-row__text {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (min-width: 600px) {
+  .song-row__text {
+    flex: 1 1 180px;
+  }
+}
+
+.song-row__title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mistakes li.pack {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pack__text {
+  display: block;
+}
+
+/* ---------- Página da música ---------- */
+
+.back-link {
+  align-self: flex-start;
+  gap: 2px;
+  margin: -8px 0 -12px -6px;
+  text-decoration: none;
+}
+
+.song-layout {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .song-layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+/* ---------- "Qual é o tom?" com música real ---------- */
+
+.stage,
+.stage__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stage__player {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg);
+}
+
+.key-banner__song {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  text-align: right;
+}
+
+.key-banner__title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.play-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.play-pair .btn {
+  padding-inline: 10px;
+}
+
+/*
+ * No celular em pé o player acompanha a rolagem: continua à vista enquanto se
+ * responde. O resto da tela passa por trás dele, nunca pela frente.
+ */
+@media (max-width: 899px) and (min-height: 600px) {
+  .stage__player {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding-bottom: 6px;
+  }
+}
+
+/* Em tela larga, player e exercício ficam lado a lado (SPEC, seção 12). */
+@media (min-width: 900px) {
+  .app--immersive .app__main:has(.exercise--wide) {
+    max-width: 1120px;
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .stage__player {
+    position: sticky;
+    top: 16px;
+  }
+}

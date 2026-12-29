@@ -20,11 +20,26 @@ export interface Route {
   id: RouteId
   /** Exercício aberto, quando a rota é de um treino. */
   exercise: ExerciseId | null
+  /**
+   * Música da rota: a página dela (`#/musicas/<id>`) ou "Qual é o tom?" só com
+   * ela (`#/treinar/tom/<id>`).
+   */
+  songId: string | null
 }
 
 export function routeHref(id: RouteId, exercise?: ExerciseId): string {
   const path = ROUTES.find((route) => route.id === id)!.path
   return exercise ? `#/${path}/${exercise}` : `#/${path}`
+}
+
+/** Página de uma música da biblioteca. */
+export function songHref(songId: string): string {
+  return `${routeHref('musicas')}/${encodeURIComponent(songId)}`
+}
+
+/** "Qual é o tom?" com uma música só. */
+export function songKeyHref(songId: string): string {
+  return `${routeHref('treinar', 'tom')}/${encodeURIComponent(songId)}`
 }
 
 function currentPath(): string {
@@ -36,11 +51,21 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener('hashchange', onChange)
 }
 
+function decodeSegment(segment: string): string | null {
+  if (!segment) return null
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return null
+  }
+}
+
 export function parseRoute(path: string): Route {
-  const [first = '', second = ''] = path.split('/')
+  const [first = '', second = '', third = ''] = path.split('/')
   const id = ROUTES.find((route) => route.path === first)?.id ?? 'inicio'
   const exercise = id === 'treinar' ? (EXERCISES.find((item) => item === second) ?? null) : null
-  return { id, exercise }
+  const songId = id === 'musicas' ? decodeSegment(second) : exercise === 'tom' ? decodeSegment(third) : null
+  return { id, exercise, songId }
 }
 
 export function useRoute(): Route {
