@@ -1,5 +1,8 @@
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { OfflineStatus, PwaState } from '../app/pwa.ts'
 import { useTheme, type ThemeChoice } from '../app/theme.ts'
+import { updateSettings, useSettings } from '../data/store.ts'
+import { ALL_KEYS, keyName, keyNamePt, sameKey, type Key } from '../theory/index.ts'
 
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'system', label: 'Sistema' },
@@ -20,6 +23,27 @@ interface SettingsScreenProps {
 
 export function SettingsScreen({ pwa }: SettingsScreenProps) {
   const [theme, setTheme] = useTheme()
+  const settings = useSettings()
+
+  // O navegador pode apagar dados de sites sob pressão de espaço, a menos que
+  // tenha concedido armazenamento persistente (pedido na primeira tentativa gravada).
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void navigator.storage?.persisted?.().then((value) => {
+      if (!cancelled) setPersisted(value)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const isPreferred = (key: Key) => settings.preferredKeys.some((preferred) => sameKey(preferred, key))
+  const togglePreferred = (key: Key) => {
+    // Mantém a ordem cromática e nunca deixa a lista vazia.
+    const next = ALL_KEYS.filter((candidate) => (sameKey(candidate, key) ? !isPreferred(key) : isPreferred(candidate)))
+    if (next.length > 0) updateSettings({ preferredKeys: next })
+  }
 
   return (
     <div className="screen">
@@ -53,6 +77,52 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
           </div>
         </section>
 
+        <section className="card settings" aria-labelledby="settings-training">
+          <h2 className="section-title" id="settings-training">
+            Treino
+          </h2>
+          <div className="setting setting--stack">
+            <span className="setting__label" id="keys-label">
+              Tons preferidos
+            </span>
+            <span className="muted small">
+              Os treinos sorteiam o tom entre estes. Os menores só entram no nível 4.
+            </span>
+            {(['major', 'minor'] as const).map((mode) => (
+              <div key={mode} className="chips" style={{ '--chips-cols': 6 } as CSSProperties} role="group" aria-labelledby="keys-label">
+                {ALL_KEYS.filter((key) => key.mode === mode).map((key) => (
+                  <button
+                    key={keyName(key)}
+                    type="button"
+                    className="chip"
+                    aria-pressed={isPreferred(key)}
+                    aria-label={keyNamePt(key)}
+                    onClick={() => togglePreferred(key)}
+                  >
+                    {keyName(key)}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="setting setting--stack">
+            <label className="setting__label" htmlFor="bass-volume">
+              Volume do baixo: {Math.round(settings.bassVolume * 100)}%
+            </label>
+            <input
+              id="bass-volume"
+              className="range"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={Math.round(settings.bassVolume * 100)}
+              onChange={(event) => updateSettings({ bassVolume: Number(event.target.value) / 100 })}
+            />
+            <span className="muted small">O baixo dá a fundamental de cada acorde no treino de graus.</span>
+          </div>
+        </section>
+
         <section className="card settings" aria-labelledby="settings-app">
           <h2 className="section-title" id="settings-app">
             Aplicativo
@@ -83,15 +153,22 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
             </div>
           )}
           <div className="setting">
+            <span className="setting__label">Proteção dos dados</span>
+            <span className="setting__value">
+              <span className={`status-dot${persisted ? ' status-dot--ok' : ''}`} />
+              {persisted === null ? 'Verificando…' : persisted ? 'Ativa' : 'Não concedida'}
+            </span>
+          </div>
+          <div className="setting">
             <span className="setting__label">Versão</span>
-            <span className="setting__value">{__APP_VERSION__} · marco M0</span>
+            <span className="setting__value">{__APP_VERSION__} · marco M1</span>
           </div>
         </section>
       </div>
 
       <p className="muted small">
-        Sem login, sem analytics e sem coleta de dados. Os outros ajustes (níveis, tons preferidos, afinação, volume do
-        baixo, backup) entram junto com os módulos que dependem deles.
+        Sem login, sem analytics e sem coleta de dados: tentativas e ajustes ficam só neste aparelho. O nível de cada
+        treino é escolhido na abertura dele. Afinação, exibição em graus ou nomes e backup entram nos próximos marcos.
       </p>
     </div>
   )

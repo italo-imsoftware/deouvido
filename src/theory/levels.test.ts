@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { degreeLevel, levelVocabulary, songLevel, type Level } from './index.ts'
+import { degreeFunction, degreeLevel, levelAdditions, levelVocabulary, songLevel, type Level } from './index.ts'
 
 /** Sementes de clichês da SPEC (M-B), por nível. */
 const CLICHES: Record<Level, string[]> = {
@@ -85,5 +85,31 @@ describe('songLevel', () => {
 
   it('música sem acordes é nível 1', () => {
     expect(songLevel([])).toBe(1)
+  })
+})
+
+describe('funções do vocabulário', () => {
+  it('todo acorde de todo nível tem função definida', () => {
+    for (const level of [1, 2, 3, 4] as const) {
+      for (const mode of ['major', 'minor'] as const) {
+        for (const degree of levelVocabulary(level, mode)) {
+          expect(degreeFunction(mode, degree), `${degree} em ${mode}`).not.toBeNull()
+        }
+      }
+    }
+  })
+})
+
+describe('levelAdditions', () => {
+  it('o que entra em cada nível, em tom maior', () => {
+    expect(levelAdditions(1)).toEqual(['I', 'IV', 'V7'])
+    expect(levelAdditions(2).sort()).toEqual(['IIm', 'VIm'])
+    expect(levelAdditions(3).sort()).toEqual(['I7', 'II7', 'III7', 'IIIm', 'VI7'])
+    expect(levelAdditions(4).sort()).toEqual(['#IVº', 'IVm', 'VII7', 'VIIm7(b5)', 'bVII'])
+  })
+
+  it('em tom menor, tudo entra no nível 4', () => {
+    expect(levelAdditions(3, 'minor')).toEqual([])
+    expect(levelAdditions(4, 'minor')).toEqual(levelVocabulary(4, 'minor'))
   })
 })

@@ -31,6 +31,7 @@ export {
   degreeFromSemitones,
   degreeSemitones,
   formatDegree,
+  formatDegreeRoot,
   normalizeDegreeLabel,
   parseDegreeLabel,
   sameDegree,
@@ -49,7 +50,7 @@ export {
   type FieldChord,
 } from './field.ts'
 
-export { LEVELS, degreeLevel, levelVocabulary, songLevel } from './levels.ts'
+export { LEVELS, degreeLevel, levelAdditions, levelVocabulary, songLevel } from './levels.ts'
 
 export {
   STANDARD_TUNING,

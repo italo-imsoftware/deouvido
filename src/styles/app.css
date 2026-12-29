@@ -388,3 +388,39 @@
 .status-dot--ok {
   background: var(--fn-t);
 }
+
+/* ---------- Treinar: módulo disponível ---------- */
+
+.module--open {
+  color: inherit;
+  text-decoration: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.module--soon {
+  opacity: 0.72;
+}
+
+.module__last {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+/* ---------- Início: atalhos ---------- */
+
+.shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* ---------- Ajustes: controle deslizante ---------- */
+
+.range {
+  width: 100%;
+  height: var(--tap);
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}

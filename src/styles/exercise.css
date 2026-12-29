@@ -1,0 +1,593 @@
+/* Telas de exercício: ocupam a tela inteira, sem a barra de abas, para não
+   haver toque acidental com o instrumento na mão. */
+
+:root {
+  /* Certo e errado não usam verde e vermelho: essas cores são das funções harmônicas. */
+  --ok-bg: color-mix(in srgb, var(--accent) 42%, var(--surface));
+  --ok-line: var(--accent);
+  --bad-bg: var(--surface-2);
+  --bad-ink: var(--ink-2);
+}
+
+.app--immersive {
+  display: block;
+}
+
+.app--immersive .nav {
+  display: none;
+}
+
+.app--immersive .app__main {
+  max-width: 640px;
+  padding-top: 8px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+
+.exercise {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Ocupa a altura da tela: o que se toca fica embaixo, perto do polegar. */
+.exercise--fill {
+  min-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+}
+
+.exercise__middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 136px;
+}
+
+/* Reserva o lugar do botão, para as alternativas não pularem quando ele aparece. */
+.exercise__foot {
+  min-height: 60px;
+}
+
+.exercise__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+}
+
+.exercise__title {
+  flex: 1;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.exercise__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: -12px;
+  color: var(--ink);
+  border-radius: 50%;
+}
+
+.exercise__lede {
+  color: var(--ink-2);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-label {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.level-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Interruptor ---------- */
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  cursor: pointer;
+}
+
+.toggle + .toggle {
+  border-top: 1px solid var(--line);
+}
+
+.toggle__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.toggle__label {
+  font-weight: 650;
+}
+
+.toggle__input {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.toggle__input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  background: var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+
+.toggle__input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.toggle__input:checked::after {
+  transform: translateX(20px);
+}
+
+/* ---------- Relâmpago (M-A) ---------- */
+
+.timer {
+  height: 8px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+
+.timer__fill {
+  height: 100%;
+  background: var(--ink);
+  border-radius: 999px;
+  transition: width 0.1s linear;
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.question {
+  min-height: 4.6rem;
+  font-size: 1.625rem;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 84px;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-l);
+  font-size: 1.375rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.option:disabled {
+  cursor: default;
+}
+
+.option__key {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* O número é atalho de teclado: some em tela de toque. */
+@media (hover: none) {
+  .option__key {
+    display: none;
+  }
+}
+
+.option--right {
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+}
+
+.option--wrong {
+  background: var(--bad-bg);
+  color: var(--bad-ink);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.option--dim {
+  opacity: 0.45;
+}
+
+.reveal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+}
+
+.reveal__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reveal__verdict {
+  font-weight: 750;
+}
+
+.reveal__chord {
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+
+/* ---------- Diagrama de acorde ---------- */
+
+.chord-diagram {
+  flex: none;
+  color: var(--ink);
+}
+
+.chord-diagram__string,
+.chord-diagram__fret {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.chord-diagram__nut {
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.chord-diagram__dot {
+  fill: currentColor;
+}
+
+.chord-diagram__open {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.chord-diagram__label {
+  fill: var(--ink-2);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* ---------- Resumo ---------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.stat__value {
+  font-size: 1.75rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.stat__label {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.mistakes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mistakes li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mistakes li:first-child {
+  border-top: 0;
+}
+
+.btn-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.notice {
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: var(--radius-m);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Treino de graus (M-B) ---------- */
+
+.key-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.key-banner__name {
+  font-size: 1.375rem;
+  font-weight: 750;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 78px;
+  padding: 6px 2px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-m);
+  font-size: 1.0625rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.slot:disabled {
+  cursor: default;
+}
+
+.slot__index {
+  color: var(--ink-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.slot__sub {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.slot--filled {
+  border-style: solid;
+}
+
+.slot--selected {
+  border-color: var(--ink);
+  border-style: solid;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.slot--playing {
+  background: color-mix(in srgb, var(--accent) 38%, var(--surface));
+  border-color: var(--accent);
+  border-style: solid;
+}
+
+.slot--right {
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+  border-style: solid;
+}
+
+.slot--wrong {
+  background: var(--bad-bg);
+  border-style: solid;
+}
+
+.slot__struck {
+  color: var(--bad-ink);
+  font-size: 0.8125rem;
+  text-decoration: line-through;
+}
+
+.reference {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  transition: background-color 0.12s;
+}
+
+.reference--playing {
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  color: var(--ink);
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+}
+
+.palette__btn {
+  min-height: 54px;
+  padding: 0 4px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.palette__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.palette--functions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.palette__btn--fn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 68px;
+  border: 0;
+}
+
+.palette__btn--fn small {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.palette--cliches {
+  grid-template-columns: 1fr;
+}
+
+.palette--cliches .palette__btn {
+  min-height: 60px;
+  font-size: 1.125rem;
+  letter-spacing: 0.02em;
+}
+
+.play-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.aux-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.aux-row .btn {
+  padding: 0 4px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-weight: 750;
+}
+
+.answer__name {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.feedback {
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: var(--radius-m);
+}
+
+.dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.dots span {
+  width: 8px;
+  height: 8px;
+  background: var(--surface-2);
+  border-radius: 50%;
+}
+
+.dots span[data-done='true'] {
+  background: var(--ink);
+}

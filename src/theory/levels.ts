@@ -34,6 +34,12 @@ export function levelVocabulary(level: Level, mode: Mode = 'major'): string[] {
   return degrees.sort(byScaleOrder)
 }
 
+/** Acordes que entram exatamente nesse nível (em tom menor, tudo entra no 4). */
+export function levelAdditions(level: Level, mode: Mode = 'major'): string[] {
+  if (mode === 'minor') return level === 4 ? [...MINOR_VOCABULARY] : []
+  return [...MAJOR_ADDED_BY_LEVEL[level]]
+}
+
 const LEVEL_BY_DEGREE = new Map<string, Level>()
 for (const level of LEVELS) {
   for (const degree of MAJOR_ADDED_BY_LEVEL[level]) LEVEL_BY_DEGREE.set(degree, level)

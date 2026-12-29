@@ -52,6 +52,17 @@ const MINOR_FIELD: ReadonlyArray<readonly [string, HarmonicFunction]> = [
   ['bVII', 'SD'],
 ]
 
+/**
+ * Acordes de fora do campo maior que entram no nível 4. A SPEC não define a
+ * função deles; vale a leitura usual: IVm e bVII são subdominante menor, e o
+ * #IVº é um diminuto de passagem que pede o V.
+ */
+const MAJOR_BORROWED: ReadonlyArray<readonly [string, HarmonicFunction]> = [
+  ['IVm', 'SD'],
+  ['bVII', 'SD'],
+  ['#IVº', 'D'],
+]
+
 function fieldOf(mode: Mode) {
   return mode === 'major' ? MAJOR_FIELD : MINOR_FIELD
 }
@@ -113,15 +124,16 @@ export function isSecondaryDominant(degreeLabel: string): boolean {
 }
 
 /**
- * Função do grau no modo dado. Fora do campo harmônico, só os dominantes
- * secundários têm função definida (tensão); os demais devolvem `null`.
+ * Função do grau no modo dado. Cobre o campo harmônico, os acordes emprestados
+ * do nível 4 e os dominantes secundários (tensão). Os demais devolvem `null`.
  */
 export function degreeFunction(mode: Mode, degreeLabel: string): HarmonicFunction | null {
   const degree = parseDegreeLabel(degreeLabel)
   if (!degree) return null
   const canonical = formatDegree(canonicalDegree(degree))
-  const inField = fieldOf(mode).find(([label]) => label === canonical)
-  if (inField) return inField[1]
+  const known = mode === 'major' ? [...MAJOR_FIELD, ...MAJOR_BORROWED] : MINOR_FIELD
+  const match = known.find(([label]) => label === canonical)
+  if (match) return match[1]
   return degree.family === 'dom' ? 'D' : null
 }
 

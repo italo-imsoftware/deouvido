@@ -1,4 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
+import { DegreesScreen } from '../screens/DegreesScreen.tsx'
+import { FlashScreen } from '../screens/FlashScreen.tsx'
 import { HomeScreen } from '../screens/HomeScreen.tsx'
 import { ProgressScreen } from '../screens/ProgressScreen.tsx'
 import { SettingsScreen } from '../screens/SettingsScreen.tsx'
@@ -19,22 +21,24 @@ const NAV_ICONS: Record<RouteId, ReactNode> = {
 export default function App() {
   const route = useRoute()
   const pwa = usePwa()
-  const label = ROUTES.find((item) => item.id === route)!.label
+  const label = ROUTES.find((item) => item.id === route.id)!.label
+  // Exercício aberto: tela inteira, sem a barra de abas.
+  const immersive = route.exercise !== null
 
   useEffect(() => {
-    document.title = route === 'inicio' ? 'De Ouvido' : `${label} · De Ouvido`
+    document.title = route.id === 'inicio' ? 'De Ouvido' : `${label} · De Ouvido`
     window.scrollTo(0, 0)
-  }, [route, label])
+  }, [route.id, route.exercise, label])
 
   return (
-    <div className="app">
+    <div className={`app${immersive ? ' app--immersive' : ''}`}>
       <nav className="nav" aria-label="Seções do app">
         {ROUTES.map((item) => (
           <a
             key={item.id}
             className="nav__link"
             href={routeHref(item.id)}
-            aria-current={item.id === route ? 'page' : undefined}
+            aria-current={item.id === route.id ? 'page' : undefined}
           >
             <span className="nav__icon">{NAV_ICONS[item.id]}</span>
             {item.label}
@@ -43,14 +47,17 @@ export default function App() {
       </nav>
 
       <main className="app__main">
-        {route === 'inicio' && <HomeScreen />}
-        {route === 'treinar' && <TrainScreen />}
-        {route === 'musicas' && <SongsScreen />}
-        {route === 'evolucao' && <ProgressScreen />}
-        {route === 'ajustes' && <SettingsScreen pwa={pwa} />}
+        {route.id === 'inicio' && <HomeScreen />}
+        {route.id === 'treinar' && route.exercise === null && <TrainScreen />}
+        {route.exercise === 'relampago' && <FlashScreen />}
+        {route.exercise === 'graus' && <DegreesScreen />}
+        {route.id === 'musicas' && <SongsScreen />}
+        {route.id === 'evolucao' && <ProgressScreen />}
+        {route.id === 'ajustes' && <SettingsScreen pwa={pwa} />}
       </main>
 
-      {pwa.needRefresh && (
+      {/* No meio de um exercício o aviso esperaria por cima dos botões; aparece ao sair. */}
+      {pwa.needRefresh && !immersive && (
         <div className="update" role="status">
           <span>Versão nova disponível</span>
           <button type="button" className="btn" onClick={pwa.update}>

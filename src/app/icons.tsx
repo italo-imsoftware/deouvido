@@ -75,3 +75,36 @@ export function SettingsIcon({ size }: IconProps) {
     </Icon>
   )
 }
+
+export function CloseIcon({ size }: IconProps) {
+  return (
+    <Icon size={size}>
+      <path d="M6 6l12 12" />
+      <path d="M18 6 6 18" />
+    </Icon>
+  )
+}
+
+export function CheckIcon({ size }: IconProps) {
+  return (
+    <Icon size={size}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Icon>
+  )
+}
+
+export function PlayIcon({ size }: IconProps) {
+  return (
+    <Icon size={size}>
+      <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+    </Icon>
+  )
+}
+
+export function StopIcon({ size }: IconProps) {
+  return (
+    <Icon size={size}>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" />
+    </Icon>
+  )
+}

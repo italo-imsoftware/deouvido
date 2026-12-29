@@ -12,13 +12,22 @@ export const ROUTES = [
 
 export type RouteId = (typeof ROUTES)[number]['id']
 
-export function routeHref(id: RouteId): string {
-  return `#/${ROUTES.find((route) => route.id === id)!.path}`
+/** Exercícios, abertos dentro de "Treinar": `#/treinar/relampago`, `#/treinar/graus`. */
+export type ExerciseId = 'relampago' | 'graus'
+
+export interface Route {
+  id: RouteId
+  /** Exercício aberto, quando a rota é de um treino. */
+  exercise: ExerciseId | null
 }
 
-function currentRoute(): RouteId {
-  const path = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]
-  return ROUTES.find((route) => route.path === path)?.id ?? 'inicio'
+export function routeHref(id: RouteId, exercise?: ExerciseId): string {
+  const path = ROUTES.find((route) => route.id === id)!.path
+  return exercise ? `#/${path}/${exercise}` : `#/${path}`
+}
+
+function currentPath(): string {
+  return window.location.hash.replace(/^#\/?/, '').split('?')[0]
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -26,6 +35,13 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener('hashchange', onChange)
 }
 
-export function useRoute(): RouteId {
-  return useSyncExternalStore(subscribe, currentRoute)
+export function parseRoute(path: string): Route {
+  const [first = '', second = ''] = path.split('/')
+  const id = ROUTES.find((route) => route.path === first)?.id ?? 'inicio'
+  const exercise = id === 'treinar' && (second === 'relampago' || second === 'graus') ? second : null
+  return { id, exercise }
+}
+
+export function useRoute(): Route {
+  return parseRoute(useSyncExternalStore(subscribe, currentPath))
 }

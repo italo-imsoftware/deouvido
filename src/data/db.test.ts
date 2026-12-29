@@ -1,0 +1,138 @@
+import 'fake-indexeddb/auto'
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SETTINGS,
+  closeDatabase,
+  insertAttempts,
+  mergeSettings,
+  readAttempts,
+  readSettings,
+  writeSettings,
+} from './db.ts'
+import { lastSessionOf, summarizeSessions } from './sessions.ts'
+import type { Attempt } from './types.ts'
+
+let counter = 0
+
+function attempt(fields: Partial<Attempt> = {}): Attempt {
+  counter += 1
+  return {
+    id: `a${counter}`,
+    at: new Date(Date.UTC(2026, 11, 28, 12, 0, counter)).toISOString(),
+    sessionId: 's1',
+    module: 'flash',
+    source: 'synth',
+    key: { tonic: 9, mode: 'major' },
+    level: 1,
+    expected: 'IV',
+    answered: 'IV',
+    correct: true,
+    responseMs: 1200,
+    replays: 0,
+    hints: 0,
+    kind: 'degree-to-chord',
+    ...fields,
+  }
+}
+
+describe('registro de tentativas', () => {
+  it('começa vazio', async () => {
+    expect(await readAttempts()).toEqual([])
+  })
+
+  it('as tentativas continuam gravadas depois de fechar e reabrir o banco', async () => {
+    const first = attempt()
+    const second = attempt({ expected: 'V7', answered: 'IV', correct: false, errorKind: 'other' })
+    await insertAttempts([first, second])
+
+    await closeDatabase()
+
+    expect(await readAttempts()).toEqual([first, second])
+  })
+
+  it('devolve em ordem de horário, não de inclusão', async () => {
+    const late = attempt({ at: '2027-01-02T10:00:00.000Z' })
+    const early = attempt({ at: '2025-01-01T10:00:00.000Z' })
+    await insertAttempts([late])
+    await insertAttempts([early])
+
+    const all = await readAttempts()
+    expect(all[0].id).toBe(early.id)
+    expect(all[all.length - 1].id).toBe(late.id)
+  })
+
+  it('é só de inclusão: não regrava uma tentativa que já existe', async () => {
+    const original = attempt()
+    await insertAttempts([original])
+    await expect(insertAttempts([{ ...original, correct: false }])).rejects.toThrow()
+
+    const stored = (await readAttempts()).find((item) => item.id === original.id)
+    expect(stored).toEqual(original)
+  })
+
+  it('aceita lista vazia', async () => {
+    const before = (await readAttempts()).length
+    await insertAttempts([])
+    expect((await readAttempts()).length).toBe(before)
+  })
+})
+
+describe('ajustes', () => {
+  it('sem nada gravado, valem os de fábrica', async () => {
+    expect(await readSettings()).toEqual(DEFAULT_SETTINGS)
+    expect(DEFAULT_SETTINGS.tuning).toEqual([62, 67, 71, 74])
+    expect(DEFAULT_SETTINGS.tapLatencyMs).toBe(-150)
+    expect(DEFAULT_SETTINGS.preferredKeys).toHaveLength(10)
+  })
+
+  it('grava e lê de volta depois de reabrir', async () => {
+    const changed = { ...DEFAULT_SETTINGS, bassVolume: 0.4, level: { ...DEFAULT_SETTINGS.level, flash: 3 as const } }
+    await writeSettings(changed)
+    await closeDatabase()
+    expect(await readSettings()).toEqual(changed)
+  })
+
+  it('completa com os valores de fábrica os campos que faltam', () => {
+    const merged = mergeSettings({ bassVolume: 0.2, level: { flash: 2 } as never, preferredKeys: [] })
+    expect(merged.bassVolume).toBe(0.2)
+    expect(merged.level).toEqual({ ...DEFAULT_SETTINGS.level, flash: 2 })
+    expect(merged.preferredKeys).toEqual(DEFAULT_SETTINGS.preferredKeys)
+    expect(merged.tuning).toEqual(DEFAULT_SETTINGS.tuning)
+  })
+})
+
+describe('resumo de sessões', () => {
+  it('agrupa por sessão, da mais recente para a mais antiga', () => {
+    const items = [
+      attempt({ sessionId: 'old', at: '2026-12-01T10:00:00.000Z' }),
+      attempt({ sessionId: 'old', at: '2026-12-01T10:00:05.000Z', correct: false }),
+      attempt({ sessionId: 'new', at: '2026-12-02T09:00:00.000Z', module: 'degrees', kind: 'degree', level: 2 }),
+    ]
+    const sessions = summarizeSessions(items)
+
+    expect(sessions.map((session) => session.sessionId)).toEqual(['new', 'old'])
+    expect(sessions[1]).toMatchObject({
+      module: 'flash',
+      total: 2,
+      correct: 1,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      endedAt: '2026-12-01T10:00:05.000Z',
+    })
+    expect(sessions[0]).toMatchObject({ module: 'degrees', kind: 'degree', level: 2, total: 1, correct: 1 })
+  })
+
+  it('acha a última sessão de cada módulo', () => {
+    const sessions = summarizeSessions([
+      attempt({ sessionId: 'f1', at: '2026-12-01T10:00:00.000Z' }),
+      attempt({ sessionId: 'f2', at: '2026-12-03T10:00:00.000Z' }),
+      attempt({ sessionId: 'd1', at: '2026-12-02T10:00:00.000Z', module: 'degrees' }),
+    ])
+    expect(lastSessionOf(sessions, 'flash')?.sessionId).toBe('f2')
+    expect(lastSessionOf(sessions, 'degrees')?.sessionId).toBe('d1')
+    expect(lastSessionOf(sessions, 'key')).toBeUndefined()
+  })
+
+  it('sem tentativas, sem sessões', () => {
+    expect(summarizeSessions([])).toEqual([])
+  })
+})

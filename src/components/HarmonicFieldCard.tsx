@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
+import { useSettings } from '../data/store.ts'
 import {
   ALL_KEYS,
-  DEFAULT_PREFERRED_KEYS,
   chordPositions,
   formatPosition,
   harmonicField,
@@ -54,10 +54,11 @@ function KeyChips({ keys, selected, columns, onSelect }: KeyChipsProps) {
  * posição no cavaquinho. Reaproveitado depois em "Qual é o tom?" (M-C).
  */
 export function HarmonicFieldCard() {
-  const [key, setKey] = useState<Key>(DEFAULT_PREFERRED_KEYS[0])
+  const { preferredKeys, tuning } = useSettings()
+  const [key, setKey] = useState<Key>(preferredKeys[0])
   const [showAll, setShowAll] = useState(false)
 
-  const isPreferred = DEFAULT_PREFERRED_KEYS.some((preferred) => sameKey(preferred, key))
+  const isPreferred = preferredKeys.some((preferred) => sameKey(preferred, key))
   const expanded = showAll || !isPreferred
   const relative = relativeKey(key)
   const parallel = parallelKey(key)
@@ -83,7 +84,7 @@ export function HarmonicFieldCard() {
           <KeyChips keys={MINOR_KEYS} selected={key} columns={6} onSelect={setKey} />
         </div>
       ) : (
-        <KeyChips keys={DEFAULT_PREFERRED_KEYS} selected={key} columns={5} onSelect={setKey} />
+        <KeyChips keys={preferredKeys} selected={key} columns={5} onSelect={setKey} />
       )}
 
       <table className="field-table">
@@ -98,7 +99,7 @@ export function HarmonicFieldCard() {
         </thead>
         <tbody>
           {harmonicField(key).map((chord) => {
-            const position = chordPositions(chord.name)[0]
+            const position = chordPositions(chord.name, tuning)[0]
             return (
               <tr key={chord.degree}>
                 <td className="field-table__degree">{chord.degree}</td>

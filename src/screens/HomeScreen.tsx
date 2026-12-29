@@ -1,3 +1,4 @@
+import { routeHref } from '../app/routes.ts'
 import { HarmonicFieldCard } from '../components/HarmonicFieldCard.tsx'
 
 /** Roteiro do Treino do dia (SPEC, seção 7). */
@@ -38,6 +39,18 @@ export function HomeScreen() {
             Começar
           </button>
           <p className="muted small">Ainda não disponível: o treino guiado chega no marco M2.</p>
+
+          <div className="shortcuts">
+            <span className="field-label">Por enquanto, treine por aqui</span>
+            <div className="btn-row">
+              <a className="btn" href={routeHref('treinar', 'relampago')}>
+                Relâmpago
+              </a>
+              <a className="btn" href={routeHref('treinar', 'graus')}>
+                Treino de graus
+              </a>
+            </div>
+          </div>
         </section>
 
         <HarmonicFieldCard />

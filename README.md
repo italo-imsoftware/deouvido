@@ -2,7 +2,7 @@
 
 App de treino de ouvido para cavaquinho: achar o tom e conduzir o resto pelo campo harmônico. PWA instalável, sem backend, com tudo guardado no aparelho. A especificação completa está em [SPEC.md](SPEC.md).
 
-**Estado:** marco M0 (projeto, PWA, motor de teoria, layout base).
+**Estado:** marco M1. Funcionam o Campo harmônico relâmpago (M-A) e o Treino de graus (M-B), com som sintetizado, diagramas de acorde e registro de tentativas no aparelho.
 
 **No ar:** https://italo-imsoftware.github.io/deouvido/
 
@@ -12,7 +12,7 @@ App de treino de ouvido para cavaquinho: achar o tom e conduzir o resto pelo cam
 |---|---|
 | `npm install` | Instala as dependências |
 | `npm run dev` | Servidor de desenvolvimento em `http://localhost:5173` (sem service worker) |
-| `npm test` | Testes do motor de teoria, com as tabelas das seções 5.3 e 5.4 da spec |
+| `npm test` | Testes do motor de teoria (tabelas 5.3 e 5.4 da spec), dos treinos, do áudio e do registro de tentativas |
 | `npm run build` | Confere os tipos e gera o site estático em `dist/` |
 | `npm run preview` | Serve o `dist/` em `http://localhost:4173`, com service worker |
 | `npm run lint` | Oxlint |
@@ -40,18 +40,40 @@ src/
     levels.ts              vocabulário N1–N4 e nível de uma música
     fretboard.ts           gerador de posições no cavaquinho
     positionOverrides.ts   posições escolhidas à mão (têm prioridade)
-    *.test.ts              testes
+  training/              lógica dos treinos: pura, sem UI, coberta por testes
+    cliches.ts             lista de clichês por nível
+    sequences.ts           sequências de quatro acordes (clichês + gramática funcional)
+    flash.ts               perguntas do M-A
+    degreesExercise.ts     montagem e correção do M-B (graus, função, clichês)
+    feedback.ts            texto de feedback e tipo de erro
+  audio/                 motor de áudio (Web Audio API, sem biblioteca)
+    pluck.ts               timbre de corda pinçada, calculado por nota
+    plan.ts                sequência de acordes → notas com tempo (baixo + batida)
+    engine.ts              agenda as notas no relógio do áudio
+  data/                  dados no aparelho (IndexedDB)
+    types.ts               modelo: tentativa, ajustes
+    db.ts                  banco e operações
+    store.ts               estado em memória usado pelas telas
+    sessions.ts            resumo de sessões a partir das tentativas
   app/                   casca: navegação, tema, estado do PWA, ícones
-  screens/               Início, Treinar, Músicas, Evolução, Ajustes
+  screens/               Início, Treinar, Músicas, Evolução, Ajustes e os exercícios
   components/            peças reutilizadas pelas telas
   styles/                tokens de design e CSS
 ```
 
-As pastas dos próximos marcos entram quando forem necessárias: `src/audio/` e `src/data/` no M1, `src/stats/` no M2, `src/songs/` e `public/songs/` no M3.
+As pastas dos próximos marcos entram quando forem necessárias: `src/stats/` no M2, `src/songs/` e `public/songs/` no M3.
 
 ## Posições dos acordes
 
 As digitações usadas no app ficam em [src/theory/positionOverrides.ts](src/theory/positionOverrides.ts), no formato `Am: '2212'` (casas da 4ª para a 1ª corda). Para trocar uma digitação, edite a linha. Acordes fora da lista usam o gerador, que prefere posições baixas com as quatro cordas soando.
+
+## Clichês
+
+As sequências prontas do Treino de graus ficam em [src/training/cliches.ts](src/training/cliches.ts), uma linha por clichê. Para acrescentar um, inclua a linha no nível em que todos os acordes dele já existem.
+
+## Dados
+
+Tentativas e ajustes ficam só no aparelho, em IndexedDB. O registro de tentativas é só de inclusão: cada resposta é gravada na hora e nunca é alterada. Cada endereço (origem) tem o seu próprio banco, então trocar de endereço começa um histórico novo.
 
 ## Publicação
 
