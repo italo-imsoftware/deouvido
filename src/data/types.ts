@@ -1,5 +1,6 @@
 /** Modelo de dados (SPEC, seção 9). Tudo fica no aparelho, em IndexedDB. */
 
+import type { TimbreId } from '../audio/pluck.ts'
 import type { Key, Level } from '../theory/index.ts'
 
 export type ModuleId = 'flash' | 'degrees' | 'key' | 'sequence' | 'next'
@@ -54,4 +55,6 @@ export interface Settings {
   /** 0 a 1. */
   bassVolume: number
   tapLatencyMs: number
+  /** Timbre do cavaquinho. Extensão ao modelo da SPEC, pedida na validação do M1. */
+  timbre: TimbreId
 }

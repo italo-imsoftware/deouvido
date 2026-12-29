@@ -1,6 +1,7 @@
 /** Banco local (IndexedDB) e as operações sobre ele. */
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { CAVAQUINHO_TIMBRES, DEFAULT_TIMBRE } from '../audio/pluck.ts'
 import { DEFAULT_PREFERRED_KEYS, STANDARD_TUNING } from '../theory/index.ts'
 import type { Attempt, Settings } from './types.ts'
 
@@ -69,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showAs: 'degrees',
   bassVolume: 0.8,
   tapLatencyMs: -150,
+  timbre: DEFAULT_TIMBRE,
 }
 
 /** Junta o que está gravado com os valores de fábrica, campo a campo. */
@@ -78,6 +80,7 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
     ...stored,
     level: { ...DEFAULT_SETTINGS.level, ...stored?.level },
     preferredKeys: stored?.preferredKeys?.length ? stored.preferredKeys : DEFAULT_SETTINGS.preferredKeys,
+    timbre: stored?.timbre && stored.timbre in CAVAQUINHO_TIMBRES ? stored.timbre : DEFAULT_SETTINGS.timbre,
   }
 }
 

@@ -6,8 +6,8 @@
  * por isso todo exercício abre com um botão "Tocar".
  */
 
-import { BASS, CAVAQUINHO, midiToHz, renderPluck } from './pluck.ts'
-import type { NoteEvent, PlaybackPlan } from './plan.ts'
+import { BASS, CAVAQUINHO_BRIGHT, midiToHz, renderPluck, type Timbre } from './pluck.ts'
+import type { PlaybackPlan } from './plan.ts'
 
 /** Folga entre o pedido e a primeira nota, para o agendamento sair certo. */
 const LEAD_SECONDS = 0.08
@@ -20,8 +20,11 @@ interface Voice {
   level: number
 }
 
-function buffersKey(event: NoteEvent, sampleRate: number): string {
-  return `${event.voice}:${event.midi}:${sampleRate}`
+export interface ScheduleOptions {
+  /** Timbre das cordas do cavaquinho. Padrão: o brilhante. */
+  stringTimbre?: Timbre
+  /** Notas já calculadas, para não refazer a cada reprodução. */
+  buffers?: Map<string, AudioBuffer>
 }
 
 /**
@@ -33,16 +36,18 @@ export function schedulePlan(
   destination: AudioNode,
   plan: PlaybackPlan,
   startTime: number,
-  buffers: Map<string, AudioBuffer> = new Map(),
+  options: ScheduleOptions = {},
 ): Voice[] {
+  const { stringTimbre = CAVAQUINHO_BRIGHT, buffers = new Map<string, AudioBuffer>() } = options
   const voices: Voice[] = []
   const lastOnChannel = new Map<number, Voice>()
 
   for (const event of plan.events) {
-    const key = buffersKey(event, context.sampleRate)
+    const timbre = event.voice === 'bass' ? BASS : stringTimbre
+    const key = `${timbre.id}:${event.midi}:${context.sampleRate}`
     let buffer = buffers.get(key)
     if (!buffer) {
-      const samples = renderPluck(midiToHz(event.midi), context.sampleRate, event.voice === 'bass' ? BASS : CAVAQUINHO)
+      const samples = renderPluck(midiToHz(event.midi), context.sampleRate, timbre)
       buffer = context.createBuffer(1, samples.length, context.sampleRate)
       buffer.getChannelData(0).set(samples)
       buffers.set(key, buffer)
@@ -98,12 +103,12 @@ export class AudioEngine {
   }
 
   /** Toca um plano do início. Interrompe o que estiver tocando. */
-  play(plan: PlaybackPlan): void {
+  play(plan: PlaybackPlan, stringTimbre?: Timbre): void {
     const context = this.unlock()
     this.stop()
     this.plan = plan
     this.startedAt = context.currentTime + LEAD_SECONDS
-    this.voices = schedulePlan(context, this.output!, plan, this.startedAt, this.buffers)
+    this.voices = schedulePlan(context, this.output!, plan, this.startedAt, { stringTimbre, buffers: this.buffers })
   }
 
   stop(): void {

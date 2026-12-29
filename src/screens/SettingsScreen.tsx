@@ -1,6 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { PlayIcon, StopIcon } from '../app/icons.tsx'
 import type { OfflineStatus, PwaState } from '../app/pwa.ts'
 import { useTheme, type ThemeChoice } from '../app/theme.ts'
+import { planSequence, voiceChord } from '../audio/plan.ts'
+import type { TimbreId } from '../audio/pluck.ts'
+import { usePlayback } from '../audio/usePlayback.ts'
 import { updateSettings, useSettings } from '../data/store.ts'
 import { ALL_KEYS, keyName, keyNamePt, sameKey, type Key } from '../theory/index.ts'
 
@@ -9,6 +13,14 @@ const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Escuro' },
 ]
+
+const TIMBRES: Array<{ value: TimbreId; label: string }> = [
+  { value: 'bright', label: 'Brilhante' },
+  { value: 'dry', label: 'Seco' },
+]
+
+/** O que o botão "Testar o som" toca: I, IV, V7 e I em Sol maior. */
+const TEST_CHORDS = ['G', 'C', 'D7', 'G']
 
 const OFFLINE_TEXT: Record<OfflineStatus, string> = {
   ready: 'Funciona sem rede',
@@ -24,6 +36,16 @@ interface SettingsScreenProps {
 export function SettingsScreen({ pwa }: SettingsScreenProps) {
   const [theme, setTheme] = useTheme()
   const settings = useSettings()
+  const playback = usePlayback()
+
+  const testSound = () => {
+    if (playback.playing) {
+      playback.stop()
+      return
+    }
+    const chords = TEST_CHORDS.map((name) => voiceChord(name, settings.tuning))
+    playback.play(planSequence(chords, { bassVolume: settings.bassVolume }), settings.timbre)
+  }
 
   // O navegador pode apagar dados de sites sob pressão de espaço, a menos que
   // tenha concedido armazenamento persistente (pedido na primeira tentativa gravada).
@@ -120,6 +142,33 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
               onChange={(event) => updateSettings({ bassVolume: Number(event.target.value) / 100 })}
             />
             <span className="muted small">O baixo dá a fundamental de cada acorde no treino de graus.</span>
+          </div>
+          <div className="setting setting--stack">
+            <span className="setting__label" id="timbre-label">
+              Timbre do cavaquinho
+            </span>
+            <div className="segmented" role="radiogroup" aria-labelledby="timbre-label">
+              {TIMBRES.map((option) => (
+                <label key={option.value} className="segmented__option">
+                  <input
+                    type="radio"
+                    name="timbre"
+                    value={option.value}
+                    checked={settings.timbre === option.value}
+                    onChange={() => updateSettings({ timbre: option.value })}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+            <span className="muted small">No brilhante a nota soa mais tempo; no seco ela morre logo, como batida abafada.</span>
+          </div>
+          <div className="setting setting--stack">
+            <button type="button" className="btn btn--block" onClick={testSound}>
+              {playback.playing ? <StopIcon /> : <PlayIcon />}
+              {playback.playing ? 'Parar' : 'Testar o som'}
+            </button>
+            <span className="muted small">Toca Sol, Dó, Ré com sétima e Sol, com o volume e o timbre escolhidos.</span>
           </div>
         </section>
 

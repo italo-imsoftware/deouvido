@@ -10,7 +10,7 @@ import {
   planSequence,
   voiceChord,
 } from './plan.ts'
-import { BASS, CAVAQUINHO, midiToHz, renderPluck } from './pluck.ts'
+import { BASS, CAVAQUINHO_BRIGHT, CAVAQUINHO_DRY, midiToHz, renderPluck, type Timbre } from './pluck.ts'
 
 const SAMPLE_RATE = 48000
 
@@ -29,10 +29,10 @@ function energyAt(samples: Float32Array, hz: number): number {
   return s1 * s1 + s2 * s2 - coefficient * s1 * s2
 }
 
-/** Frequência do fundamental estimada pela autocorrelação. */
+/** Frequência do fundamental estimada pela autocorrelação, depois do ataque. */
 function estimateHz(samples: Float32Array, expectedHz: number): number {
   const start = Math.round(0.02 * SAMPLE_RATE)
-  const window = Math.round(0.25 * SAMPLE_RATE)
+  const window = Math.round(0.15 * SAMPLE_RATE)
   const expectedLag = SAMPLE_RATE / expectedHz
   let bestLag = 0
   let best = -Infinity
@@ -47,35 +47,107 @@ function estimateHz(samples: Float32Array, expectedHz: number): number {
   return SAMPLE_RATE / bestLag
 }
 
+const FFT_SIZE = 8192
+
+/** Espectro de potência do começo da nota (170 ms), por FFT. */
+function powerSpectrum(samples: Float32Array): Float64Array {
+  const re = new Float64Array(FFT_SIZE)
+  const im = new Float64Array(FFT_SIZE)
+  for (let n = 0; n < FFT_SIZE; n++) {
+    re[n] = (samples[n] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / FFT_SIZE))
+  }
+  for (let i = 1, j = 0; i < FFT_SIZE; i++) {
+    let bit = FFT_SIZE >> 1
+    for (; j & bit; bit >>= 1) j ^= bit
+    j ^= bit
+    if (i < j) {
+      ;[re[i], re[j]] = [re[j], re[i]]
+      ;[im[i], im[j]] = [im[j], im[i]]
+    }
+  }
+  for (let length = 2; length <= FFT_SIZE; length <<= 1) {
+    const angle = (-2 * Math.PI) / length
+    for (let i = 0; i < FFT_SIZE; i += length) {
+      for (let k = 0; k < length / 2; k++) {
+        const cos = Math.cos(angle * k)
+        const sin = Math.sin(angle * k)
+        const a = i + k
+        const b = a + length / 2
+        const real = re[b] * cos - im[b] * sin
+        const imaginary = re[b] * sin + im[b] * cos
+        re[b] = re[a] - real
+        im[b] = im[a] - imaginary
+        re[a] += real
+        im[a] += imaginary
+      }
+    }
+  }
+  const power = new Float64Array(FFT_SIZE / 2)
+  for (let k = 0; k < power.length; k++) power[k] = re[k] * re[k] + im[k] * im[k]
+  return power
+}
+
+/** Fração da energia da nota que fica entre duas frequências. */
+function energyShare(samples: Float32Array, fromHz: number, toHz: number): number {
+  const power = powerSpectrum(samples)
+  const bin = (hz: number) => Math.round((hz * FFT_SIZE) / SAMPLE_RATE)
+  let inBand = 0
+  let total = 0
+  for (let k = 1; k < power.length; k++) {
+    total += power[k]
+    if (k >= bin(fromHz) && k <= bin(toHz)) inBand += power[k]
+  }
+  return inBand / total
+}
+
+/** Volume médio de um trecho, em dB. */
+function levelDb(samples: Float32Array, fromSeconds: number, toSeconds: number): number {
+  const from = Math.round(fromSeconds * SAMPLE_RATE)
+  const to = Math.min(samples.length, Math.round(toSeconds * SAMPLE_RATE))
+  let sum = 0
+  for (let n = from; n < to; n++) sum += samples[n] * samples[n]
+  return 10 * Math.log10(sum / Math.max(1, to - from) + 1e-12)
+}
+
+function peakWithin(samples: Float32Array, seconds: number): number {
+  let peak = 0
+  for (let n = 0; n < Math.round(seconds * SAMPLE_RATE); n++) peak = Math.max(peak, Math.abs(samples[n]))
+  return peak
+}
+
+const CAVAQUINHOS: Timbre[] = [CAVAQUINHO_BRIGHT, CAVAQUINHO_DRY]
+const A4 = midiToHz(69)
+
 describe('timbre', () => {
   it('nota pinçada: começa em zero, termina em zero, pico em 1', () => {
-    for (const [midi, timbre] of [
-      [62, CAVAQUINHO],
-      [83, CAVAQUINHO],
+    const cases: Array<[number, Timbre]> = [
+      ...CAVAQUINHOS.flatMap((timbre): Array<[number, Timbre]> => [
+        [62, timbre],
+        [74, timbre],
+        [83, timbre],
+      ]),
       [40, BASS],
       [51, BASS],
-    ] as const) {
+    ]
+    for (const [midi, timbre] of cases) {
       const samples = renderPluck(midiToHz(midi), SAMPLE_RATE, timbre)
       let peak = 0
       for (const sample of samples) {
         expect(Number.isFinite(sample)).toBe(true)
         peak = Math.max(peak, Math.abs(sample))
       }
-      expect(samples[0]).toBe(0)
+      expect(samples[0], `${timbre.id} ${midi}`).toBe(0)
       expect(Math.abs(samples[samples.length - 1])).toBeLessThan(1e-3)
       expect(peak).toBeCloseTo(1, 5)
-      expect(samples.length / SAMPLE_RATE).toBeGreaterThan(0.4)
+      expect(samples.length / SAMPLE_RATE).toBeGreaterThan(0.2)
       expect(samples.length / SAMPLE_RATE).toBeLessThanOrEqual(3)
     }
   })
 
   it('afinação exata em toda a extensão usada (erro menor que 5 cents)', () => {
-    const notes: Array<[number, typeof CAVAQUINHO]> = [
-      [62, CAVAQUINHO], // corda solta mais grave, D4
-      [67, CAVAQUINHO],
-      [71, CAVAQUINHO],
-      [74, CAVAQUINHO],
-      [81, CAVAQUINHO],
+    const notes: Array<[number, Timbre]> = [
+      // Da corda solta mais grave (D4) até o Lá da 1ª corda na casa 7.
+      ...CAVAQUINHOS.flatMap((timbre): Array<[number, Timbre]> => [62, 67, 71, 74, 79, 81].map((midi) => [midi, timbre])),
       [40, BASS], // E2
       [45, BASS],
       [51, BASS], // D#3
@@ -86,12 +158,69 @@ describe('timbre', () => {
       const cents = 1200 * Math.log2(estimateHz(samples, hz) / hz)
       // A autocorrelação tem resolução de uma amostra; o limite cobre isso nas notas agudas.
       const resolution = 1200 * Math.log2(1 + hz / SAMPLE_RATE)
-      expect(Math.abs(cents), `MIDI ${midi}`).toBeLessThan(Math.max(5, resolution))
+      expect(Math.abs(cents), `${timbre.id} ${midi}`).toBeLessThan(Math.max(5, resolution))
       // E a energia está na nota, não nas vizinhas de semitom.
       const own = energyAt(samples, hz)
-      expect(own, `MIDI ${midi}`).toBeGreaterThan(20 * energyAt(samples, hz * 2 ** (1 / 12)))
-      expect(own, `MIDI ${midi}`).toBeGreaterThan(20 * energyAt(samples, hz * 2 ** (-1 / 12)))
+      expect(own, `${timbre.id} ${midi}`).toBeGreaterThan(20 * energyAt(samples, hz * 2 ** (1 / 12)))
+      expect(own, `${timbre.id} ${midi}`).toBeGreaterThan(20 * energyAt(samples, hz * 2 ** (-1 / 12)))
     }
+  })
+
+  it('o cavaquinho é brilhante e magro; o baixo não tem brilho nenhum', () => {
+    for (const timbre of CAVAQUINHOS) {
+      const samples = renderPluck(A4, SAMPLE_RATE, timbre)
+      // Bastante energia acima de 2 kHz e pouca abaixo de 500 Hz, ao contrário de um violão.
+      expect(energyShare(samples, 2000, 16000), timbre.id).toBeGreaterThan(0.12)
+      expect(energyShare(samples, 0, 500), timbre.id).toBeLessThan(0.2)
+    }
+    const bass = renderPluck(midiToHz(45), SAMPLE_RATE, BASS)
+    expect(energyShare(bass, 2000, 16000)).toBeLessThan(0.01)
+  })
+
+  it('o baixo aparece na faixa que o alto-falante do celular reproduz (250 Hz a 1 kHz)', () => {
+    // Da nota mais grave (E2) à mais aguda (D#3) do baixo.
+    expect(energyShare(renderPluck(midiToHz(40), SAMPLE_RATE, BASS), 250, 1000)).toBeGreaterThan(0.15)
+    expect(energyShare(renderPluck(midiToHz(51), SAMPLE_RATE, BASS), 250, 1000)).toBeGreaterThan(0.5)
+  })
+
+  it('corpo pequeno: na corda grave do cavaquinho o 2º harmônico soa mais que o fundamental', () => {
+    const d4 = midiToHz(62)
+    for (const timbre of CAVAQUINHOS) {
+      const samples = renderPluck(d4, SAMPLE_RATE, timbre)
+      expect(energyAt(samples, 2 * d4), timbre.id).toBeGreaterThan(energyAt(samples, d4))
+    }
+    // No baixo é o contrário: o fundamental domina.
+    const e2 = midiToHz(40)
+    const bass = renderPluck(e2, SAMPLE_RATE, BASS)
+    expect(energyAt(bass, e2)).toBeGreaterThan(energyAt(bass, 2 * e2))
+  })
+
+  it('o cavaquinho sustenta pouco: menos que o baixo, e o seco menos que o brilhante', () => {
+    // Quanto o volume caiu entre o ataque e o trecho de 0,2 a 0,3 s.
+    const drop = (hz: number, timbre: Timbre) => {
+      const samples = renderPluck(hz, SAMPLE_RATE, timbre)
+      return levelDb(samples, 0.2, 0.3) - levelDb(samples, 0, 0.05)
+    }
+    const bass = drop(midiToHz(45), BASS)
+    const bright = drop(A4, CAVAQUINHO_BRIGHT)
+    const dry = drop(A4, CAVAQUINHO_DRY)
+    expect(bass).toBeGreaterThan(bright + 5)
+    expect(bright).toBeGreaterThan(dry + 5)
+    // E a nota do cavaquinho acaba em menos de um segundo.
+    expect(renderPluck(A4, SAMPLE_RATE, CAVAQUINHO_BRIGHT).length / SAMPLE_RATE).toBeLessThan(1)
+  })
+
+  it('ataque: o cavaquinho entra de uma vez, com a palheta; o baixo entra macio', () => {
+    for (const timbre of CAVAQUINHOS) {
+      expect(peakWithin(renderPluck(A4, SAMPLE_RATE, timbre), 0.003), timbre.id).toBeGreaterThan(0.25)
+    }
+    expect(peakWithin(renderPluck(midiToHz(45), SAMPLE_RATE, BASS), 0.001)).toBeLessThan(0.2)
+  })
+
+  it('a mesma nota sai sempre igual', () => {
+    const first = renderPluck(A4, SAMPLE_RATE, CAVAQUINHO_BRIGHT)
+    const second = renderPluck(A4, SAMPLE_RATE, CAVAQUINHO_BRIGHT)
+    expect(Array.from(second)).toEqual(Array.from(first))
   })
 
   it('o baixo tem harmônicos fortes acima de 200 Hz, para soar em alto-falante pequeno', () => {
@@ -124,7 +253,7 @@ describe('vozes do acorde', () => {
 
   it('o acorde soa na posição do cavaquinho', () => {
     expect(voiceChord('C')).toEqual({ name: 'C', bass: 48, strings: [64, 67, 72, 76] }) // 2012
-    expect(voiceChord('G7')).toEqual({ name: 'G7', bass: 43, strings: [62, 67, 71, 77] }) // 0003
+    expect(voiceChord('G7')).toEqual({ name: 'G7', bass: 43, strings: [65, 71, 74, 79] }) // 3435
     expect(voiceChord('Am').bass).toBe(45)
   })
 

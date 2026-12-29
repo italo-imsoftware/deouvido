@@ -83,6 +83,7 @@ describe('ajustes', () => {
     expect(DEFAULT_SETTINGS.tuning).toEqual([62, 67, 71, 74])
     expect(DEFAULT_SETTINGS.tapLatencyMs).toBe(-150)
     expect(DEFAULT_SETTINGS.preferredKeys).toHaveLength(10)
+    expect(DEFAULT_SETTINGS.timbre).toBe('bright')
   })
 
   it('grava e lê de volta depois de reabrir', async () => {
@@ -98,6 +99,12 @@ describe('ajustes', () => {
     expect(merged.level).toEqual({ ...DEFAULT_SETTINGS.level, flash: 2 })
     expect(merged.preferredKeys).toEqual(DEFAULT_SETTINGS.preferredKeys)
     expect(merged.tuning).toEqual(DEFAULT_SETTINGS.tuning)
+  })
+
+  it('ajustes gravados antes de existir o timbre, ou com timbre desconhecido, usam o de fábrica', () => {
+    expect(mergeSettings({ bassVolume: 0.5 }).timbre).toBe('bright')
+    expect(mergeSettings({ timbre: 'nylon' as never }).timbre).toBe('bright')
+    expect(mergeSettings({ timbre: 'dry' }).timbre).toBe('dry')
   })
 })
 

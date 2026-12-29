@@ -95,7 +95,7 @@ function Sequence({ exercise, number, level, options, settings, sessionId, onNex
       if (mode === 'bass') counters.current.hints += 1
       else counters.current.replays += 1
     }
-    playback.play(plan)
+    playback.play(plan, settings.timbre)
   }
 
   const finish = (finalAnswers: Array<string | null>) => {

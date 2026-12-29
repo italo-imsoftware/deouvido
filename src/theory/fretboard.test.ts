@@ -60,6 +60,23 @@ const SPEC_NOTES: Record<string, string[]> = {
   B7: ['D#', 'A', 'B', 'D#'],
 }
 
+/**
+ * Digitações que o usuário usa no lugar das da SPEC (validação do M1), com as
+ * notas conferidas à mão. São formas fechadas, sem corda solta.
+ */
+const USER_POSITIONS: Record<string, { position: string; notes: string[] }> = {
+  G: { position: '5435', notes: ['G', 'B', 'D', 'G'] },
+  G7: { position: '3435', notes: ['F', 'B', 'D', 'G'] },
+  D: { position: '4234', notes: ['F#', 'A', 'D', 'F#'] },
+  A7: { position: '5657', notes: ['G', 'C#', 'E', 'A'] },
+}
+
+/** O que o app usa: a tabela da SPEC com as trocas do usuário. */
+const APP_POSITIONS: Record<string, string> = {
+  ...SPEC_POSITIONS,
+  ...Object.fromEntries(Object.entries(USER_POSITIONS).map(([chord, { position }]) => [chord, position])),
+}
+
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const FAMILIES: ChordFamily[] = ['maj', 'min', 'dom', 'dim', 'hdim']
 
@@ -75,8 +92,8 @@ describe('afinação', () => {
 })
 
 describe('posições da SPEC 5.4', () => {
-  it('o arquivo de sobreposições traz exatamente a tabela da SPEC', () => {
-    expect(POSITION_OVERRIDES['62-67-71-74']).toEqual(SPEC_POSITIONS)
+  it('o arquivo de sobreposições é a tabela da SPEC com as trocas do usuário', () => {
+    expect(POSITION_OVERRIDES['62-67-71-74']).toEqual(APP_POSITIONS)
   })
 
   for (const [chordName, text] of Object.entries(SPEC_POSITIONS)) {
@@ -88,19 +105,37 @@ describe('posições da SPEC 5.4', () => {
       expect(noteNames(position)).toEqual(SPEC_NOTES[chordName])
       // A posição toca o acorde: só notas dele, sem faltar nota obrigatória.
       expect(isChordPosition(position, chord.root, chord.family)).toBe(true)
-      // A sobreposição tem prioridade sobre o gerador.
-      expect(formatPosition(chordPositions(chordName)[0])).toBe(text)
       // E o gerador também chega nela.
       const generated = generatePositions(chord.root, chord.family, STANDARD_TUNING, { limit: 500 })
       expect(generated.map(formatPosition)).toContain(text)
     })
   }
 
+  for (const [chordName, { position: text, notes }] of Object.entries(USER_POSITIONS)) {
+    it(`posição do usuário: ${chordName} = ${text}`, () => {
+      const chord = parseChordName(chordName)!
+      const position = parsePosition(text)!
+      expect(noteNames(position)).toEqual(notes)
+      expect(isChordPosition(position, chord.root, chord.family)).toBe(true)
+      // Forma fechada: nenhuma corda solta, mão dentro de quatro casas.
+      expect(Math.min(...position)).toBeGreaterThan(0)
+      expect(positionSpan(position)).toBeLessThanOrEqual(4)
+      const generated = generatePositions(chord.root, chord.family, STANDARD_TUNING, { limit: 500 })
+      expect(generated.map(formatPosition)).toContain(text)
+    })
+  }
+
+  it('a sobreposição tem prioridade sobre o gerador, em todos os acordes da lista', () => {
+    for (const [chordName, text] of Object.entries(APP_POSITIONS)) {
+      expect(formatPosition(chordPositions(chordName)[0]), chordName).toBe(text)
+    }
+  })
+
   it('a sobreposição vale para qualquer grafia e extensão do acorde', () => {
     expect(formatPosition(chordPositions('Gbm')[0])).toBe('4224')
     expect(formatPosition(chordPositions('C7M')[0])).toBe('2012')
     expect(formatPosition(chordPositions('Am7')[0])).toBe('2212')
-    expect(formatPosition(chordPositions('G7(9)')[0])).toBe('0003')
+    expect(formatPosition(chordPositions('G7(9)')[0])).toBe('3435')
     expect(formatPosition(chordPositions('C/E')[0])).toBe('2012')
   })
 
@@ -191,7 +226,7 @@ describe('afinação configurável', () => {
   const DGBE = [62, 67, 71, 76]
 
   it('as sobreposições só valem para a afinação delas', () => {
-    expect(overridePosition(7, 'maj', STANDARD_TUNING)).toEqual([0, 0, 0, 0])
+    expect(overridePosition(7, 'maj', STANDARD_TUNING)).toEqual([5, 4, 3, 5])
     expect(overridePosition(7, 'maj', DGBE)).toBeNull()
   })
 

@@ -57,8 +57,11 @@ export const DEFAULT_BPM = 80
 /** "Mais devagar": andamento multiplicado por este fator. */
 export const SLOW_FACTOR = 0.7
 export const BEATS_PER_BAR = 2
-/** Defasagem entre cordas na batida (SPEC: 15 a 25 ms). */
-export const STRUM_GAP_SECONDS = 0.02
+/**
+ * Defasagem entre cordas na batida (SPEC: 15 a 25 ms). Fica no mínimo: batida
+ * de palheta no cavaquinho é rápida; mais aberta que isso soa dedilhado.
+ */
+export const STRUM_GAP_SECONDS = 0.015
 /** O baixo fica entre E2 (40) e E3 (52). */
 export const BASS_LOW = 40
 

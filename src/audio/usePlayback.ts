@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { audioEngine } from './engine.ts'
 import { chordAt, type PlaybackPlan } from './plan.ts'
+import { CAVAQUINHO_TIMBRES, type TimbreId } from './pluck.ts'
 
 export interface Playback {
   playing: boolean
   /** Acorde que está soando: índice na sequência, −1 na referência, `null` em silêncio. */
   chordIndex: number | null
-  play: (plan: PlaybackPlan) => void
+  play: (plan: PlaybackPlan, timbre?: TimbreId) => void
   stop: () => void
 }
 
@@ -36,8 +37,8 @@ export function usePlayback(): Playback {
   }, [])
 
   const play = useCallback(
-    (plan: PlaybackPlan) => {
-      audioEngine.play(plan)
+    (plan: PlaybackPlan, timbre?: TimbreId) => {
+      audioEngine.play(plan, timbre ? CAVAQUINHO_TIMBRES[timbre] : undefined)
       setPlaying(true)
       follow()
     },
