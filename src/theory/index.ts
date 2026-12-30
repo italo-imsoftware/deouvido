@@ -55,6 +55,8 @@ export {
 
 export { LEVELS, degreeLevel, levelAdditions, levelVocabulary, songLevel } from './levels.ts'
 
+export { rankKeys, suggestChordKey, type RankedKey } from './keyFinder.ts'
+
 export {
   STANDARD_TUNING,
   chordPositions,

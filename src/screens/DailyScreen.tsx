@@ -4,14 +4,17 @@ import { useNow } from '../app/useNow.ts'
 import { useOnline } from '../app/useOnline.ts'
 import { ExerciseHeader } from '../components/ExerciseParts.tsx'
 import { useSongs } from '../data/store.ts'
-import { DAILY_MINUTES, DAILY_PLAN, dailySessionId, type DailyPart, type PartScore } from '../training/daily.ts'
-import { keySongs } from '../training/songKey.ts'
+import {
+  DAILY_MINUTES,
+  DAILY_PLAN,
+  dailySessionId,
+  type DailyPart,
+  type PartScore,
+} from '../training/daily.ts'
+import { dailySongPlan } from '../training/songKey.ts'
 import { DegreesScreen } from './DegreesScreen.tsx'
 import { FlashScreen } from './FlashScreen.tsx'
 import { KeyScreen } from './KeyScreen.tsx'
-
-/** Texto da terceira parte quando ela é de música real. */
-const SONG_KEY_TEXT = 'O app toca trechos das suas músicas e você acha a casa: a nota e se é maior ou menor.'
 
 /**
  * Treino do dia: sessão guiada de 10 minutos. Entre uma parte e outra a tela
@@ -22,8 +25,6 @@ export function DailyScreen() {
   const songs = useSongs()
   const now = useNow()
   const online = useOnline()
-  // A última parte é de música real quando há música com tom cadastrado e rede (SPEC, seção 7).
-  const realMusic = online && keySongs(songs, now).length > 0
   const [dailyId] = useState(() => crypto.randomUUID())
   const [step, setStep] = useState(0)
   const [running, setRunning] = useState(false)
@@ -52,6 +53,9 @@ export function DailyScreen() {
     return <KeyScreen key={step} daily={part} />
   }
 
+  // A última parte é de música real quando há música com tom cadastrado e rede (SPEC, seção 7).
+  const songPlan = dailySongPlan(songs, online, now)
+  const plan = DAILY_PLAN.map((item) => (item.module === 'key' ? { ...item, title: songPlan.title, text: songPlan.text } : item))
   const right = scores.reduce((total, score) => total + score.right, 0)
   const total = scores.reduce((sum, score) => sum + score.total, 0)
 
@@ -66,20 +70,18 @@ export function DailyScreen() {
             : 'Treino do dia concluído.'
           : step === 0
             ? `São ${DAILY_MINUTES} minutos em três partes. O app avisa quando cada parte termina.`
-            : `Parte ${step} concluída. A seguir: ${current.title}`}
+            : `Parte ${step} concluída. A seguir: ${plan[step].title}`}
       </p>
 
       <ol className="steps">
-        {DAILY_PLAN.map((item, index) => (
+        {plan.map((item, index) => (
           <li key={item.module} data-state={index < step ? 'done' : index === step ? 'current' : 'todo'}>
             <span className="steps__time">{item.minutes} min</span>
             <span className="steps__title">{item.title}</span>
             <span className="muted small">
               {index < step && scores[index]
                 ? `Acertos: ${scores[index].right} de ${scores[index].total}`
-                : item.module === 'key' && realMusic
-                  ? SONG_KEY_TEXT
-                  : item.text}
+                : item.text}
             </span>
           </li>
         ))}

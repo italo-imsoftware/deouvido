@@ -6,9 +6,11 @@ import { useTheme, type ThemeChoice } from '../app/theme.ts'
 import { planSequence, voiceChord } from '../audio/plan.ts'
 import type { TimbreId } from '../audio/pluck.ts'
 import { usePlayback } from '../audio/usePlayback.ts'
+import { ShowAsPicker } from '../components/SequenceEditor.tsx'
 import { backupFileName, parseBackup } from '../data/backup.ts'
 import { eraseAllData, exportBackup, importBackup, updateSettings, useAttempts, useSettings, useSongs } from '../data/store.ts'
 import { ALL_KEYS, keyName, keyNamePt, sameKey, type Key } from '../theory/index.ts'
+import { clearDraft } from '../training/firstTry.ts'
 
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: 'system', label: 'Sistema' },
@@ -95,6 +97,7 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
   const eraseAll = async () => {
     try {
       await eraseAllData()
+      clearDraft()
       setBackupStatus('Tudo apagado: tentativas e músicas. Os ajustes voltaram aos de fábrica.')
     } catch {
       setBackupStatus('Não deu para apagar: o navegador não deixou mexer nos dados.')
@@ -190,6 +193,13 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
                 ))}
               </div>
             ))}
+          </div>
+          <div className="setting setting--stack">
+            <span className="setting__label">Acordes em “Tirar o trecho”</span>
+            <ShowAsPicker name="show-as" value={settings.showAs} onChange={(showAs) => updateSettings({ showAs })} />
+            <span className="muted small">
+              Graus, como VIm, valem para qualquer tom. Nomes, como Bm, são os acordes no tom da gravação.
+            </span>
           </div>
           <div className="setting setting--stack">
             <span className="setting__label" id="advance-label">
@@ -352,7 +362,7 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
           </div>
           <div className="setting">
             <span className="setting__label">Versão</span>
-            <span className="setting__value">{__APP_VERSION__} · marco M3</span>
+            <span className="setting__value">{__APP_VERSION__} · marco M4</span>
           </div>
         </section>
       </div>
@@ -360,7 +370,7 @@ export function SettingsScreen({ pwa }: SettingsScreenProps) {
       <p className="muted small">
         Sem login, sem analytics e sem coleta de dados: tentativas, músicas e ajustes ficam só neste aparelho. O único
         serviço de fora é o YouTube, quando você toca uma música real. O nível de cada treino é escolhido na abertura
-        dele. Afinação e exibição em graus ou nomes entram nos próximos marcos.
+        dele. A escolha da afinação entra num próximo marco.
       </p>
     </div>
   )

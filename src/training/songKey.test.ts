@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Attempt, Song } from '../data/types.ts'
 import { seededRng } from './random.ts'
-import { SONG_ROUNDS, drawSongs, keySongs } from './songKey.ts'
+import { DAILY_PLAN } from './daily.ts'
+import { SONG_ROUNDS, dailySongPlan, dailySongSteps, drawSongs, keySongs } from './songKey.ts'
 
 const NOW = new Date('2026-12-29T12:00:00.000Z')
 const KEY = { tonic: 7, mode: 'major' } as const
@@ -88,5 +89,31 @@ describe('músicas de "Qual é o tom?" com música real', () => {
     for (let i = 0; i < draws; i++) if (drawSongs(songs, other, 2, rng)[0].id === 'a') first += 1
     expect(first / draws).toBeGreaterThan(0.45)
     expect(first / draws).toBeLessThan(0.55)
+  })
+})
+
+describe('terceira parte do Treino do dia (SPEC, seção 7)', () => {
+  const part = { id: 'refrao', name: 'Refrão', chords: [{ degree: 'I' }, { degree: 'V7' }] }
+
+  it('em cada música, primeiro o tom e depois uma parte dela', () => {
+    const songs = [song('com-partes', { sections: [part] }), song('so-tom')]
+    const steps = dailySongSteps(songs, [], seededRng(4))
+    const byId = (id: string) => steps.filter((step) => step.song.id === id).map((step) => step.kind)
+    expect(byId('com-partes')).toEqual(['song', 'section'])
+    expect(byId('so-tom')).toEqual(['song'])
+    // As duas etapas da mesma música vêm seguidas.
+    const first = steps.findIndex((step) => step.song.id === 'com-partes')
+    expect(steps[first + 1]).toMatchObject({ kind: 'section', song: { id: 'com-partes' }, section: { id: 'refrao' } })
+    expect(dailySongSteps([], [], seededRng(4))).toEqual([])
+  })
+
+  it('o texto diz o que vai acontecer', () => {
+    const plan = (songs: Song[], online = true) => dailySongPlan(songs, online, NOW)
+    expect(plan([song('a', { sections: [part] })]).title).toBe('Música real')
+    expect(plan([song('a')])).toMatchObject({ title: 'Qual é o tom?', text: expect.stringContaining('suas músicas') })
+    const synth = DAILY_PLAN[DAILY_PLAN.length - 1]
+    expect(plan([])).toEqual(synth)
+    expect(plan([song('a', { key: undefined })])).toEqual(synth)
+    expect(plan([song('a', { sections: [part] })], false)).toEqual(synth)
   })
 })

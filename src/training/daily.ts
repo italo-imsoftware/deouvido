@@ -1,7 +1,8 @@
 /**
  * Treino do dia (SPEC, seção 7): sessão guiada de 10 minutos, em três partes.
- * A terceira parte é "Qual é o tom?": com música real quando há músicas com o
- * tom cadastrado e rede; sem isso, com som sintetizado.
+ * A terceira é de música real quando há músicas com o tom cadastrado e rede:
+ * achar o tom e, se a música tem partes com acordes, tirar uma delas. Sem isso,
+ * é "Qual é o tom?" com som sintetizado.
  */
 
 import type { Attempt, ModuleId } from '../data/types.ts'
@@ -56,6 +57,11 @@ const PREFIX = 'daily:'
 
 export function dailySessionId(dailyId: string, module: ModuleId): string {
   return `${PREFIX}${dailyId}:${module}`
+}
+
+/** A sessão de outro treino dentro da mesma parte do Treino do dia. */
+export function siblingSessionId(sessionId: string, module: ModuleId): string {
+  return `${sessionId.slice(0, sessionId.lastIndexOf(':'))}:${module}`
 }
 
 export function isDailySession(sessionId: string): boolean {

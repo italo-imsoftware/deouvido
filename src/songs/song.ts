@@ -1,6 +1,6 @@
 /** Regras da biblioteca de músicas (SPEC, seção 8.3): estado, trecho e disponibilidade no player. */
 
-import type { Playable, Song } from '../data/types.ts'
+import type { Playable, Section, Song } from '../data/types.ts'
 import { songLevel, type Level } from '../theory/index.ts'
 
 /** Duração padrão do trecho de "Qual é o tom?", em segundos (SPEC, M-C). */
@@ -37,6 +37,14 @@ export function sortSongs(songs: readonly Song[]): Song[] {
   return [...songs].sort(
     (a, b) => COLLATOR.compare(a.title, b.title) || COLLATOR.compare(a.artist ?? '', b.artist ?? ''),
   )
+}
+
+/** As partes sem os tempos: eles são de um vídeo, e não valem em outro. */
+export function withoutTimes(sections: readonly Section[]): Section[] {
+  return sections.map(({ start: _start, end: _end, chords, ...section }) => ({
+    ...section,
+    chords: chords.map(({ degree }) => ({ degree })),
+  }))
 }
 
 export interface NewSongFields {

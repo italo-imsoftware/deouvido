@@ -159,6 +159,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tapLatencyMs: -150,
   timbre: DEFAULT_TIMBRE,
   advanceAccuracy: 0.8,
+  hideCount: false,
 }
 
 const MODULE_IDS: readonly ModuleId[] = ['flash', 'degrees', 'key', 'sequence', 'next']
@@ -225,6 +226,7 @@ export function mergeSettings(stored: unknown): Settings {
         : DEFAULT_SETTINGS.timbre,
     // Maior que zero: com 0 a regra de avanço perderia o sentido.
     advanceAccuracy: numberBetween(source.advanceAccuracy, 0.01, 1, DEFAULT_SETTINGS.advanceAccuracy),
+    hideCount: typeof source.hideCount === 'boolean' ? source.hideCount : DEFAULT_SETTINGS.hideCount,
   }
 }
 

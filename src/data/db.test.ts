@@ -145,6 +145,7 @@ describe('ajustes', () => {
     expect(DEFAULT_SETTINGS.preferredKeys).toHaveLength(10)
     expect(DEFAULT_SETTINGS.timbre).toBe('bright')
     expect(DEFAULT_SETTINGS.advanceAccuracy).toBe(0.8)
+    expect(DEFAULT_SETTINGS.hideCount).toBe(false)
   })
 
   it('grava e lê de volta depois de reabrir', async () => {
@@ -189,6 +190,12 @@ describe('ajustes', () => {
     merged.preferredKeys.pop()
     expect(DEFAULT_SETTINGS.tuning).toEqual([62, 67, 71, 74])
     expect(DEFAULT_SETTINGS.preferredKeys).toHaveLength(10)
+  })
+
+  it('"esconder o número de acordes" só aceita sim ou não', () => {
+    expect(mergeSettings({ hideCount: true }).hideCount).toBe(true)
+    expect(mergeSettings({ hideCount: 'sim' as never }).hideCount).toBe(false)
+    expect(mergeSettings({ bassVolume: 0.5 }).hideCount).toBe(false)
   })
 
   it('acerto para subir de nível fora da faixa volta ao de fábrica', () => {

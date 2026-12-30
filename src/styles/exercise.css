@@ -459,6 +459,11 @@
   border-style: solid;
 }
 
+/* O cinza dos números não se lê sobre o âmbar. */
+.slot--right .slot__index {
+  color: var(--ink);
+}
+
 .slot--wrong {
   background: var(--bad-bg);
   border-style: solid;

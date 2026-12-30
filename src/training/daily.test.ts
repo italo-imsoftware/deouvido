@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Attempt } from '../data/types.ts'
 import { practicedToday } from '../stats/stats.ts'
-import { DAILY_MINUTES, DAILY_PLAN, dailySessionId, formatClock, isDailyCompletion, isDailySession } from './daily.ts'
+import {
+  DAILY_MINUTES,
+  DAILY_PLAN,
+  dailySessionId,
+  formatClock,
+  isDailyCompletion,
+  isDailySession,
+  siblingSessionId,
+} from './daily.ts'
 
 const NOW = new Date(2026, 11, 30, 20, 0, 0)
 
@@ -61,5 +69,14 @@ describe('Treino do dia', () => {
     expect(formatClock(900)).toBe('0:01')
     expect(formatClock(0)).toBe('0:00')
     expect(formatClock(-500)).toBe('0:00')
+  })
+})
+
+describe('duas partes de música real na mesma sessão do dia', () => {
+  it('"Tirar o trecho" usa a sessão irmã da de "Qual é o tom?"', () => {
+    const key = dailySessionId('abc', 'key')
+    expect(siblingSessionId(key, 'sequence')).toBe('daily:abc:sequence')
+    expect(siblingSessionId(key, 'sequence')).toBe(dailySessionId('abc', 'sequence'))
+    expect(isDailySession(siblingSessionId(key, 'sequence'))).toBe(true)
   })
 })

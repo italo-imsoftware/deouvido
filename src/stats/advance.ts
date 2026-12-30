@@ -34,10 +34,17 @@ export function levelProgress(
   level: Level,
   rule: AdvanceRule = DEFAULT_ADVANCE_RULE,
 ): LevelProgress {
-  const recent = attempts
+  const counts = (attempt: Attempt) => {
+    if (attempt.module !== module) return false
+    // Em "Tirar o trecho" quem manda no nível é a música: a parte mais difícil que
+    // o nível escolhido também mostra que ele está dominado.
+    if (module === 'sequence') return attempt.level >= level
     // Em "Qual é o tom?" o nível escolhe a cadência sintetizada. As respostas com
     // música real ficam de fora: com poucas músicas, o tom acaba decorado.
-    .filter((attempt) => attempt.module === module && attempt.level === level && !(module === 'key' && attempt.source === 'song'))
+    return attempt.level === level && !(module === 'key' && attempt.source === 'song')
+  }
+  const recent = attempts
+    .filter(counts)
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
     .slice(-rule.window)
   const correct = recent.filter((attempt) => attempt.correct).length

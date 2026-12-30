@@ -46,9 +46,10 @@ const MODULES: ModuleInfo[] = [
   {
     code: 'M-D',
     title: 'Tirar o trecho',
-    text: 'Uma seção de música real como fileira de casas vazias. Preencha com os graus.',
+    text: 'Ouça uma parte de uma música sua e marque os acordes, um a um. Música sem cifra no app: tire primeiro e confira depois.',
     pillars: ['Pensar em graus', 'Ouvir o baixo', 'Sentir a função', 'Clichês'],
-    milestone: 'M4',
+    exercise: 'trecho',
+    module: 'sequence',
   },
   {
     code: 'M-E',

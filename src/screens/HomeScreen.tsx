@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { routeHref } from '../app/routes.ts'
 import { useNow } from '../app/useNow.ts'
+import { useOnline } from '../app/useOnline.ts'
 import { HarmonicFieldCard } from '../components/HarmonicFieldCard.tsx'
 import { StatTile } from '../components/StatTile.tsx'
-import { useAttempts } from '../data/store.ts'
+import { useAttempts, useSongs } from '../data/store.ts'
 import { practicedToday, streak, weekComparison } from '../stats/stats.ts'
 import { DAILY_MINUTES, DAILY_PLAN, isDailyCompletion } from '../training/daily.ts'
+import { dailySongPlan } from '../training/songKey.ts'
 
 function days(count: number): string {
   return count === 1 ? '1 dia' : `${count} dias seguidos`
@@ -13,6 +15,8 @@ function days(count: number): string {
 
 export function HomeScreen() {
   const attempts = useAttempts()
+  const songs = useSongs()
+  const online = useOnline()
   const now = useNow()
   const summary = useMemo(
     () => ({
@@ -47,7 +51,7 @@ export function HomeScreen() {
             {DAILY_PLAN.map((step) => (
               <li key={step.module} className="today__step">
                 <span className="today__minutes">{step.minutes} min</span>
-                {step.title}
+                {step.module === 'key' ? dailySongPlan(songs, online, now).title : step.title}
               </li>
             ))}
           </ol>
@@ -96,6 +100,9 @@ export function HomeScreen() {
               </a>
               <a className="btn" href={routeHref('treinar', 'graus')}>
                 Treino de graus
+              </a>
+              <a className="btn" href={routeHref('treinar', 'trecho')}>
+                Tirar o trecho
               </a>
             </div>
           </div>

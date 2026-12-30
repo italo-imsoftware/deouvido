@@ -6,7 +6,7 @@ import { DEFAULT_BPM, SLOW_FACTOR, planSequence, voiceChord } from '../audio/pla
 import { usePlayback } from '../audio/usePlayback.ts'
 import { ChordDiagram } from '../components/ChordDiagram.tsx'
 import { ExerciseHeader, LevelAdvice, LevelPicker, Toggle } from '../components/ExerciseParts.tsx'
-import { newAttempt, recordAttempts, updateSettings, useAttempts, useSettings, useStorageStatus } from '../data/store.ts'
+import { newAttempts, recordAttempts, updateSettings, useAttempts, useSettings, useStorageStatus } from '../data/store.ts'
 import type { Settings } from '../data/types.ts'
 import {
   chordPositions,
@@ -108,13 +108,15 @@ function Sequence({ exercise, title, progress, nextLabel, level, options, settin
     const graded = gradeDegreesExercise(exercise, finalAnswers)
     const { replays, hints, startedAt } = counters.current
     recordAttempts(
-      degreesAttempts(exercise, graded, {
-        sessionId,
-        level,
-        responseMs: heard ? Math.round(performance.now() - startedAt) : 0,
-        replays,
-        hints,
-      }).map((fields) => newAttempt(fields)),
+      newAttempts(
+        degreesAttempts(exercise, graded, {
+          sessionId,
+          level,
+          responseMs: heard ? Math.round(performance.now() - startedAt) : 0,
+          replays,
+          hints,
+        }),
+      ),
     )
     setAnswers(finalAnswers)
     setResults(graded)

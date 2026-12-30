@@ -430,6 +430,60 @@ describe('regra de avanço de nível (SPEC 2)', () => {
   })
 })
 
+describe('nível em "Tirar o trecho"', () => {
+  it('acertar partes mais difíceis que o nível escolhido também conta para subir', () => {
+    const answers = many(30, (index) => ({
+      module: 'sequence',
+      kind: undefined,
+      source: 'song',
+      songId: 'm1',
+      sectionId: 'refrao',
+      level: 2,
+      at: on([27, 28, 29][index % 3], 10, index),
+    }))
+    expect(levelProgress(answers, 'sequence', 1)).toMatchObject({ total: 30, ready: true })
+    expect(levelProgress(answers, 'sequence', 2)).toMatchObject({ total: 30, ready: true })
+    // O contrário não vale: parte fácil não prova o nível de cima.
+    expect(levelProgress(answers, 'sequence', 3)).toMatchObject({ total: 0, ready: false })
+  })
+})
+
+describe('"Tirar o trecho" nas estatísticas', () => {
+  const chord = (expected: string, answered: string | null, fields: Partial<Attempt> = {}): Attempt =>
+    attempt({
+      module: 'sequence',
+      kind: undefined,
+      source: 'song',
+      songId: 'samba',
+      sectionId: 'refrao',
+      sessionId: 'trecho-1',
+      at: on(29, 10),
+      expected,
+      answered,
+      correct: expected === answered,
+      responseMs: 5 * 60_000,
+      ...fields,
+    })
+
+  it('os acordes entram no acerto por grau e nos pares trocados', () => {
+    const attempts = [chord('I', 'I'), chord('IV', 'IIm'), chord('V7', null)]
+    expect(accuracyByDegree(attempts).map((row) => [row.key, row.correct, row.total])).toEqual([
+      ['I', 1, 1],
+      ['IV', 0, 1],
+      ['V7', 0, 1],
+    ])
+    expect(confusionPairs(attempts)).toEqual([{ mode: 'major', a: 'IIm', b: 'IV', count: 1 }])
+  })
+
+  it('o tempo da parte conta uma vez, e até 10 minutos', () => {
+    expect(practiceMs([chord('I', 'I'), chord('IV', 'IV'), chord('V7', 'V7')])).toBe(5 * 60_000)
+    expect(practiceMs([chord('I', 'I', { responseMs: 25 * 60_000 })])).toBe(10 * 60_000)
+    // Nos outros treinos o teto continua 3 minutos.
+    expect(practiceMs([attempt({ responseMs: 25 * 60_000 })])).toBe(3 * 60_000)
+    expect(medianResponseMs([chord('I', 'I'), chord('IV', 'IV')], 'sequence')).toBe(5 * 60_000)
+  })
+})
+
 describe('músicas trabalhadas (SPEC 10.4)', () => {
   const real = (songId: string, day: number, correct: boolean, minute = 0): Attempt =>
     attempt({ module: 'key', kind: undefined, source: 'song', songId, at: on(day, 10, minute), correct, expected: 'D:major' })

@@ -12,8 +12,12 @@ export const ROUTES = [
 
 export type RouteId = (typeof ROUTES)[number]['id']
 
-/** Exercícios, abertos dentro de "Treinar": `#/treinar/relampago`, `#/treinar/graus`, `#/treinar/tom`, `#/treinar/dia`. */
-export const EXERCISES = ['relampago', 'graus', 'tom', 'dia'] as const
+/**
+ * Exercícios, abertos dentro de "Treinar": `#/treinar/relampago`,
+ * `#/treinar/graus`, `#/treinar/tom`, `#/treinar/trecho`, `#/treinar/dia`.
+ * `#/treinar/tirar/<música>` é tirar uma parte que ainda não tem gabarito.
+ */
+export const EXERCISES = ['relampago', 'graus', 'tom', 'trecho', 'tirar', 'dia'] as const
 export type ExerciseId = (typeof EXERCISES)[number]
 
 export interface Route {
@@ -21,10 +25,12 @@ export interface Route {
   /** Exercício aberto, quando a rota é de um treino. */
   exercise: ExerciseId | null
   /**
-   * Música da rota: a página dela (`#/musicas/<id>`) ou "Qual é o tom?" só com
-   * ela (`#/treinar/tom/<id>`).
+   * Música da rota: a página dela (`#/musicas/<id>`) ou um treino só com ela
+   * (`#/treinar/tom/<id>`, `#/treinar/trecho/<id>/<parte>`, `#/treinar/tirar/<id>`).
    */
   songId: string | null
+  /** Parte da música, em "Tirar o trecho". */
+  sectionId: string | null
 }
 
 export function routeHref(id: RouteId, exercise?: ExerciseId): string {
@@ -40,6 +46,16 @@ export function songHref(songId: string): string {
 /** "Qual é o tom?" com uma música só. */
 export function songKeyHref(songId: string): string {
   return `${routeHref('treinar', 'tom')}/${encodeURIComponent(songId)}`
+}
+
+/** "Tirar o trecho" com uma parte que já tem gabarito. */
+export function partHref(songId: string, sectionId: string): string {
+  return `${routeHref('treinar', 'trecho')}/${encodeURIComponent(songId)}/${encodeURIComponent(sectionId)}`
+}
+
+/** Tirar de ouvido uma parte nova da música, e conferir depois. */
+export function newPartHref(songId: string): string {
+  return `${routeHref('treinar', 'tirar')}/${encodeURIComponent(songId)}`
 }
 
 function currentPath(): string {
@@ -61,11 +77,13 @@ function decodeSegment(segment: string): string | null {
 }
 
 export function parseRoute(path: string): Route {
-  const [first = '', second = '', third = ''] = path.split('/')
+  const [first = '', second = '', third = '', fourth = ''] = path.split('/')
   const id = ROUTES.find((route) => route.path === first)?.id ?? 'inicio'
   const exercise = id === 'treinar' ? (EXERCISES.find((item) => item === second) ?? null) : null
-  const songId = id === 'musicas' ? decodeSegment(second) : exercise === 'tom' ? decodeSegment(third) : null
-  return { id, exercise, songId }
+  const withSong = exercise === 'tom' || exercise === 'trecho' || exercise === 'tirar'
+  const songId = id === 'musicas' ? decodeSegment(second) : withSong ? decodeSegment(third) : null
+  const sectionId = exercise === 'trecho' && songId !== null ? decodeSegment(fourth) : null
+  return { id, exercise, songId, sectionId }
 }
 
 export function useRoute(): Route {

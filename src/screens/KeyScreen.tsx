@@ -12,30 +12,38 @@ import type { Song } from '../data/types.ts'
 import { EXCERPT_SECONDS } from '../songs/song.ts'
 import { medianResponseMs } from '../stats/stats.ts'
 import { keyNamePt, type Key, type Level } from '../theory/index.ts'
-import { formatClock, type DailyPart } from '../training/daily.ts'
+import { formatClock, siblingSessionId, type DailyPart, type PartScore } from '../training/daily.ts'
 import { createKeyExercise, type KeyExercise, type KeyResult } from '../training/keyExercise.ts'
-import { SONG_ROUNDS, drawSongs, keySongs } from '../training/songKey.ts'
+import { SONG_ROUNDS, dailySongSteps, drawSongs, keySongs, type SongStep } from '../training/songKey.ts'
+import { sectionKey } from '../training/songSequence.ts'
 import { samplingWeights } from '../training/weights.ts'
 import { SongRound } from './key/SongRound.tsx'
 import { SynthRound } from './key/SynthRound.tsx'
+import { SectionRound } from './sequence/SectionRound.tsx'
 
 const ROUNDS_PER_SESSION = 5
+/** No Treino do dia, com menos tempo que isto não vale começar a tirar uma parte. */
+const MIN_SECTION_MS = 45_000
 
 type Source = 'song' | 'synth'
 
 /** Música com o tom da gravação cadastrado. */
 type KeyedSong = Song & { key: Key }
 
-/** O que uma rodada toca: um trecho de música real ou uma cadência sintetizada. */
-type Item = { kind: 'song'; song: KeyedSong } | { kind: 'synth'; exercise: KeyExercise }
+/**
+ * O que uma rodada toca: um trecho de música real ou uma cadência sintetizada.
+ * No Treino do dia, depois do tom de uma música pode vir uma parte dela.
+ */
+type Item = SongStep | { kind: 'synth'; exercise: KeyExercise }
+type KeyItem = Exclude<Item, { kind: 'section' }>
 
 interface Outcome {
-  item: Item
+  item: KeyItem
   result: KeyResult
 }
 
-function itemKey(item: Item): Key {
-  return item.kind === 'song' ? item.song.key : item.exercise.key
+function itemKey(item: Item): Key | undefined {
+  return item.kind === 'synth' ? item.exercise.key : item.song.key
 }
 
 interface SingleSongProps {
@@ -103,7 +111,7 @@ function Session({ daily }: SessionProps) {
   const now = useNow()
   const online = useOnline()
   const level = settings.level.key
-  const available = useMemo(() => keySongs(songs, now) as KeyedSong[], [songs, now])
+  const available = useMemo(() => keySongs(songs, now), [songs, now])
 
   // O tom que foi mais errado nas últimas respostas aparece mais (SPEC 10.2).
   // O tom da rodada anterior não se repete em seguida: a resposta acabou de ser mostrada.
@@ -112,25 +120,25 @@ function Session({ daily }: SessionProps) {
     exercise: createKeyExercise(level, settings.preferredKeys, Math.random, samplingWeights(attempts, 'key'), previous),
   })
 
-  /** A próxima rodada: uma música da fila enquanto houver; depois, cadências. */
-  const takeNext = (songQueue: readonly KeyedSong[], previous?: Item): { item: Item; rest: KeyedSong[] } =>
-    songQueue.length > 0
-      ? { item: { kind: 'song', song: songQueue[0] }, rest: songQueue.slice(1) }
+  /** A próxima rodada: a fila de músicas enquanto houver; depois, cadências. */
+  const takeNext = (steps: readonly SongStep[], previous?: Item): { item: Item; rest: SongStep[] } =>
+    steps.length > 0
+      ? { item: steps[0], rest: steps.slice(1) }
       : { item: nextSynth(previous ? itemKey(previous) : undefined), rest: [] }
 
   // No Treino do dia a tela já nasce na primeira rodada, sem a abertura. Com
   // músicas cadastradas e rede, a parte é de música real (SPEC, seção 7): cada
   // música entra uma vez e, se o tempo sobrar, seguem cadências.
-  const [opening] = useState(() =>
-    daily ? takeNext(online ? (drawSongs(available, attempts, available.length) as KeyedSong[]) : []) : null,
-  )
+  const [opening] = useState(() => (daily ? takeNext(online ? dailySongSteps(available, attempts) : []) : null))
   const [phase, setPhase] = useState<'intro' | 'exercise' | 'summary'>(daily ? 'exercise' : 'intro')
   /** Escolha feita na abertura; sem escolha, vale música real quando há música e rede. */
   const [choice, setChoice] = useState<Source | null>(null)
   const [sessionId, setSessionId] = useState(daily?.sessionId ?? '')
   const [item, setItem] = useState<Item | null>(opening?.item ?? null)
-  const [queue, setQueue] = useState<KeyedSong[]>(opening?.rest ?? [])
+  const [queue, setQueue] = useState<SongStep[]>(opening?.rest ?? [])
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
+  /** Acertos em "Tirar o trecho", que no Treino do dia se somam aos do tom. */
+  const [partScores, setPartScores] = useState<PartScore[]>([])
   const [total, setTotal] = useState(ROUNDS_PER_SESSION)
   const [round, setRound] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
@@ -154,34 +162,52 @@ function Session({ daily }: SessionProps) {
     return () => window.clearInterval(interval)
   }, [daily, phase])
 
-  const show = (next: { item: Item; rest: KeyedSong[] }) => {
+  const show = (next: { item: Item; rest: SongStep[] }) => {
     setItem(next.item)
     setQueue(next.rest)
     setRound((count) => count + 1)
   }
 
   const start = () => {
-    const drawn = source === 'song' ? (drawSongs(available, attempts, SONG_ROUNDS) as KeyedSong[]) : []
+    const drawn = source === 'song' ? drawSongs(available, attempts, SONG_ROUNDS) : []
     if (source === 'song' && drawn.length === 0) return
     setSessionId(crypto.randomUUID())
     setOutcomes([])
     setTotal(source === 'song' ? drawn.length : ROUNDS_PER_SESSION)
     setNotice(null)
-    show(takeNext(drawn))
+    show(takeNext(drawn.map((song) => ({ kind: 'song', song }))))
     setPhase('exercise')
   }
 
+  /** Tempo que ainda precisa haver para a próxima etapa do Treino do dia começar. */
+  const needed = queue[0]?.kind === 'section' ? MIN_SECTION_MS : 0
+
+  /** No Treino do dia: segue para a próxima etapa ou, acabado o tempo, termina a parte. */
+  const advanceDaily = (part: DailyPart, keys: readonly Outcome[], parts: readonly PartScore[]) => {
+    if (part.budgetMs - (performance.now() - startedAt.current) > needed) {
+      show(takeNext(queue, item ?? undefined))
+      return
+    }
+    const right = keys.filter((outcome) => outcome.result.correct).length
+    part.onDone({
+      right: parts.reduce((sum, score) => sum + score.right, right),
+      total: parts.reduce((sum, score) => sum + score.total, keys.length),
+    })
+  }
+
+  const onPartNext = (score: PartScore) => {
+    if (!daily) return
+    const list = [...partScores, score]
+    setPartScores(list)
+    advanceDaily(daily, outcomes, list)
+  }
+
   const onNext = (result: KeyResult) => {
-    if (!item) return
+    if (!item || item.kind === 'section') return
     const list = [...outcomes, { item, result }]
     setOutcomes(list)
     if (daily) {
-      // O tempo acabou: a parte termina na resposta em que o usuário estava.
-      if (performance.now() - startedAt.current >= daily.budgetMs) {
-        daily.onDone({ right: list.filter((outcome) => outcome.result.correct).length, total: list.length })
-      } else {
-        show(takeNext(queue, item))
-      }
+      advanceDaily(daily, list, partScores)
     } else if (list.length >= total) {
       setPhase('summary')
     } else {
@@ -193,7 +219,9 @@ function Session({ daily }: SessionProps) {
   const skip = () => {
     if (daily || queue.length > 0) {
       if (!daily) setTotal((count) => count - 1)
-      show(takeNext(queue, item ?? undefined))
+      // A parte é da mesma gravação: se ela não toca, também fica para trás.
+      const rest = item?.kind === 'song' && queue[0]?.kind === 'section' ? queue.slice(1) : queue
+      show(takeNext(rest, item ?? undefined))
     } else if (outcomes.length > 0) {
       setTotal(outcomes.length)
       setPhase('summary')
@@ -208,6 +236,26 @@ function Session({ daily }: SessionProps) {
   const switchToSynth = () => show(takeNext([], item ?? undefined))
 
   if (phase === 'exercise' && item) {
+    if (item.kind === 'section') {
+      const key = sectionKey(item.song, item.section)
+      if (!daily || !key) return null
+      return (
+        <SectionRound
+          key={round}
+          song={item.song}
+          section={item.section}
+          keyValue={key}
+          settings={settings}
+          sessionId={siblingSessionId(daily.sessionId, 'sequence')}
+          title={`${daily.label} · Tirar o trecho`}
+          progress={<span aria-label="Tempo restante da parte">{formatClock(remaining)}</span>}
+          nextLabel={remaining <= needed ? 'Concluir esta parte' : 'Continuar'}
+          onNext={onPartNext}
+          onSkip={skip}
+        />
+      )
+    }
+
     const last = outcomes.length + 1 >= total
     const common = {
       title: daily ? `${daily.label} · Qual é o tom?` : 'Qual é o tom?',
@@ -221,9 +269,11 @@ function Session({ daily }: SessionProps) {
         </span>
       ),
       nextLabel: daily
-        ? remaining <= 0
+        ? remaining <= needed
           ? 'Concluir esta parte'
-          : 'Continuar'
+          : needed > 0
+            ? 'Tirar os acordes'
+            : 'Continuar'
         : last
           ? 'Ver resumo'
           : queue.length > 0
@@ -235,7 +285,7 @@ function Session({ daily }: SessionProps) {
       onNext,
     }
     return item.kind === 'song' ? (
-      <SongRound key={round} song={item.song} {...common} onSkip={skip} onUseSynth={switchToSynth} />
+      <SongRound key={round} song={item.song as KeyedSong} {...common} onSkip={skip} onUseSynth={switchToSynth} />
     ) : (
       <SynthRound key={round} exercise={item.exercise} {...common} />
     )
@@ -277,7 +327,7 @@ function Session({ daily }: SessionProps) {
               <li key={index}>
                 {outcome.item.kind === 'song' ? (
                   <span>
-                    <strong>{outcome.item.song.title}</strong> · {keyNamePt(outcome.item.song.key)}
+                    <strong>{outcome.item.song.title}</strong> · {keyNamePt(outcome.result.expected)}
                   </span>
                 ) : (
                   <span>

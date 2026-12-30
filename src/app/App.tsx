@@ -4,7 +4,9 @@ import { DegreesScreen } from '../screens/DegreesScreen.tsx'
 import { FlashScreen } from '../screens/FlashScreen.tsx'
 import { HomeScreen } from '../screens/HomeScreen.tsx'
 import { KeyScreen } from '../screens/KeyScreen.tsx'
+import { NewPartScreen } from '../screens/NewPartScreen.tsx'
 import { ProgressScreen } from '../screens/ProgressScreen.tsx'
+import { SequenceScreen } from '../screens/SequenceScreen.tsx'
 import { SettingsScreen } from '../screens/SettingsScreen.tsx'
 import { SongScreen } from '../screens/SongScreen.tsx'
 import { SongsScreen } from '../screens/SongsScreen.tsx'
@@ -33,7 +35,7 @@ export default function App() {
   useEffect(() => {
     document.title = route.id === 'inicio' ? 'De Ouvido' : `${label} · De Ouvido`
     window.scrollTo(0, 0)
-  }, [route.id, route.exercise, route.songId, label])
+  }, [route.id, route.exercise, route.songId, route.sectionId, label])
 
   return (
     <div className={`app${immersive ? ' app--immersive' : ''}`}>
@@ -73,6 +75,8 @@ export default function App() {
         {route.exercise === 'relampago' && <FlashScreen />}
         {route.exercise === 'graus' && <DegreesScreen />}
         {route.exercise === 'tom' && <KeyScreen songId={route.songId} />}
+        {route.exercise === 'trecho' && <SequenceScreen songId={route.songId} sectionId={route.sectionId} />}
+        {route.exercise === 'tirar' && <NewPartScreen key={route.songId} songId={route.songId} />}
         {route.exercise === 'dia' && <DailyScreen />}
         {route.id === 'musicas' && route.songId === null && <SongsScreen />}
         {route.id === 'musicas' && route.songId !== null && <SongScreen key={route.songId} songId={route.songId} />}

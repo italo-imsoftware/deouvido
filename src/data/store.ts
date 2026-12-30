@@ -18,7 +18,7 @@ import {
   writeSettings,
   writeSongs,
 } from './db.ts'
-import type { Attempt, Settings, Song } from './types.ts'
+import type { Attempt, Section, Settings, Song } from './types.ts'
 
 /**
  * - `unavailable`: o navegador não deixou usar o armazenamento; nada é gravado.
@@ -89,7 +89,17 @@ function requestPersistence(): void {
 
 /** Preenche identificador e horário de uma tentativa nova. */
 export function newAttempt(fields: Omit<Attempt, 'id' | 'at'>): Attempt {
-  return { ...fields, id: crypto.randomUUID(), at: new Date().toISOString() }
+  return newAttempts([fields])[0]
+}
+
+/**
+ * O mesmo, para as tentativas de uma resposta só (os acordes de uma sequência).
+ * Todas levam o mesmo horário: é por ele que as estatísticas sabem que o tempo
+ * da sequência conta uma vez, e não uma por acorde.
+ */
+export function newAttempts(list: ReadonlyArray<Omit<Attempt, 'id' | 'at'>>): Attempt[] {
+  const at = new Date().toISOString()
+  return list.map((fields) => ({ ...fields, id: crypto.randomUUID(), at }))
 }
 
 /** Inclui tentativas no registro. Nunca altera nem remove as anteriores. */
@@ -117,6 +127,27 @@ export function addSong(song: Song): void {
   notify()
   requestPersistence()
   writeSongs([song]).catch(writeFailed)
+}
+
+/**
+ * Guarda uma parte no gabarito da música, no lugar da que tem o mesmo
+ * identificador ou no fim. Gabarito mexido volta a precisar de conferência.
+ */
+export function saveSection(songId: string, section: Section, patch: Partial<Pick<Song, 'key' | 'source'>> = {}): void {
+  const song = songs.find((item) => item.id === songId)
+  if (!song) return
+  const known = song.sections.some((item) => item.id === section.id)
+  const sections = known
+    ? song.sections.map((item) => (item.id === section.id ? section : item))
+    : [...song.sections, section]
+  updateSong(songId, { ...patch, sections, verified: false })
+}
+
+/** Tira uma parte do gabarito. As tentativas feitas com ela continuam no registro. */
+export function removeSection(songId: string, sectionId: string): void {
+  const song = songs.find((item) => item.id === songId)
+  if (!song) return
+  updateSong(songId, { sections: song.sections.filter((item) => item.id !== sectionId) })
 }
 
 /** Altera campos de uma música. Um campo passado como `undefined` é removido. */

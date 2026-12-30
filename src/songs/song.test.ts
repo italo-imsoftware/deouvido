@@ -11,6 +11,7 @@ import {
   songLabel,
   songState,
   sortSongs,
+  withoutTimes,
 } from './song.ts'
 
 const NOW = new Date('2026-12-29T12:00:00.000Z')
@@ -93,6 +94,19 @@ describe('trecho de "Qual é o tom?" (SPEC, M-C)', () => {
   it('um salto grande é o usuário mexendo na barra do vídeo e não conta', () => {
     expect(crossedEnd(12, 95, 40)).toBe(false)
     expect(crossedEnd(39, 41.5, 40)).toBe(false)
+  })
+})
+
+describe('troca de gravação', () => {
+  it('as partes ficam com os acordes e perdem os tempos do vídeo antigo', () => {
+    const sections = [
+      { id: 'a', name: 'Parte A', key: { tonic: 4, mode: 'minor' as const }, start: 10, end: 30, chords: [{ degree: 'Im', t: 10 }, { degree: 'V7' }] },
+      { id: 'b', name: 'Refrão', chords: [{ degree: 'I' }] },
+    ]
+    expect(withoutTimes(sections)).toEqual([
+      { id: 'a', name: 'Parte A', key: { tonic: 4, mode: 'minor' }, chords: [{ degree: 'Im' }, { degree: 'V7' }] },
+      { id: 'b', name: 'Refrão', chords: [{ degree: 'I' }] },
+    ])
   })
 })
 

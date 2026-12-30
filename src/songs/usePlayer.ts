@@ -196,8 +196,11 @@ export function useYouTubePlayer(videoId: string, startSeconds = 0): Player {
  * player mostrou (tocou, ou está barrada) e pausa quando o app sai da frente:
  * a gravação só toca com o player na tela.
  */
-export function useSongPlayer(song: Pick<Song, 'id' | 'videoId' | 'excerpt'>): Player {
-  const player = useYouTubePlayer(song.videoId, excerptWindow(song).start)
+export function useSongPlayer(
+  song: Pick<Song, 'id' | 'videoId' | 'excerpt'>,
+  startSeconds: number = excerptWindow(song).start,
+): Player {
+  const player = useYouTubePlayer(song.videoId, startSeconds)
   const { hasPlayed, error, controls } = player
   const songProblem = error?.songProblem ?? false
 

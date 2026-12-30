@@ -68,6 +68,12 @@ function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(1).replace('.', ',')} s`
 }
 
+/** "2 min 05 s", para tempos que passam de um minuto. */
+function minutes(ms: number): string {
+  const total = Math.round(ms / 1000)
+  return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, '0')} s`
+}
+
 function decimal(value: number): string {
   return value.toFixed(1).replace('.', ',')
 }
@@ -86,6 +92,8 @@ function dashboard(attempts: readonly Attempt[], now: Date) {
     flashMs: medianResponseMs(attempts, 'flash'),
     degreesMs: medianResponseMs(attempts, 'degrees'),
     help: helpPerAnswer(attempts, 'degrees'),
+    sequenceMs: medianResponseMs(attempts, 'sequence'),
+    sequenceHelp: helpPerAnswer(attempts, 'sequence'),
     keyTime: KEY_SOURCES.map(({ source, label }) => {
       const own = attempts.filter((attempt) => attempt.module === 'key' && attempt.source === source)
       return {
@@ -207,7 +215,7 @@ export function ProgressScreen() {
                   caption="Acerto por grau"
                   rows={data.degrees.map((row) => ({ name: row.key, note: `${row.correct} de ${row.total}`, value: row.accuracy }))}
                 />
-                <p className="muted small">Conta as últimas {WINDOW} respostas de cada grau, nos dois treinos.</p>
+                <p className="muted small">Conta as últimas {WINDOW} respostas de cada grau, em todos os treinos que perguntam graus.</p>
               </section>
             )}
 
@@ -283,6 +291,18 @@ export function ProgressScreen() {
                     <dd>{decimal(data.help.hints)}</dd>
                   </div>
                 )}
+                {data.sequenceMs !== null && (
+                  <div>
+                    <dt>Tempo para tirar uma parte</dt>
+                    <dd>{minutes(data.sequenceMs)}</dd>
+                  </div>
+                )}
+                {data.sequenceHelp && (
+                  <div>
+                    <dt>Repetições por parte</dt>
+                    <dd>{decimal(data.sequenceHelp.replays)}</dd>
+                  </div>
+                )}
                 {data.keyTime.map(
                   (item) =>
                     item.medianMs !== null && (
@@ -326,8 +346,8 @@ export function ProgressScreen() {
                   }))}
                 />
                 <p className="muted small">
-                  Acerto do tom nas últimas {WINDOW} respostas com cada música, da trabalhada mais recentemente para a mais
-                  antiga.
+                  Acerto nas últimas {WINDOW} respostas com cada música, contando o tom e cada acorde. Da trabalhada mais
+                  recentemente para a mais antiga.
                 </p>
               </section>
             )}

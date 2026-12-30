@@ -241,3 +241,184 @@
     top: 16px;
   }
 }
+
+/* ---------- "Tirar o trecho" ---------- */
+
+.play-trio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 8px;
+}
+
+.play-trio .btn {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+.play-trio .btn:not(.btn--primary) {
+  font-size: 1rem;
+}
+
+.part-controls .toggle {
+  min-height: var(--tap);
+}
+
+.edit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.edit-row .btn {
+  padding-inline: 8px;
+}
+
+.edit-row > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Escolha com texto: nome de parte, tom por extenso. */
+.chip--wide {
+  padding-inline: 14px;
+}
+
+.other-chord summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-2);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.other-chord summary::before {
+  content: '+';
+  width: 1.1em;
+}
+
+.other-chord[open] summary::before {
+  content: '−';
+}
+
+/* Cifra colada: altura para algumas linhas, com os acordes alinhados como na cifra. */
+.input--area {
+  min-height: 112px;
+  padding-block: 12px;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.chord-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chord-line span {
+  padding: 3px 8px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.part-marks__times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+/* No passo da cifra não se ouve a música: o player rola junto e dá lugar ao teclado. */
+.stage__player.stage__player--loose {
+  position: static;
+}
+
+/* Lista de partes para treinar */
+
+.part-card {
+  gap: 6px;
+}
+
+.part-list,
+.parts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 60px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.part-list li + li,
+.parts li + li {
+  border-top: 1px solid var(--line);
+}
+
+.part-row__name {
+  font-weight: 700;
+}
+
+/* Partes na página da música */
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.part:first-child {
+  padding-top: 0;
+}
+
+.part__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.part__actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.part__actions .btn {
+  padding-inline: 8px;
+}
+
+.part__edit {
+  padding: 14px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  border-radius: var(--radius-m);
+}
+
+.song-player {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 899px) and (min-height: 600px) {
+  .song-player--docked {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding-bottom: 6px;
+    background: var(--bg);
+  }
+}

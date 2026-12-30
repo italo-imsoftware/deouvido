@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { PauseIcon, PlayIcon } from '../../app/icons.tsx'
 import { songHref } from '../../app/routes.ts'
 import { useRoundKeys } from '../../app/useRoundKeys.ts'
@@ -7,8 +7,9 @@ import { KeyPicker } from '../../components/KeyPicker.tsx'
 import { PlayerFrame, PlayerNotices } from '../../components/PlayerFrame.tsx'
 import { newAttempt, recordAttempts } from '../../data/store.ts'
 import type { Song } from '../../data/types.ts'
-import { EXCERPT_SECONDS, crossedEnd, excerptWindow, songAttemptLevel } from '../../songs/song.ts'
+import { EXCERPT_SECONDS, excerptWindow, songAttemptLevel } from '../../songs/song.ts'
 import { useSongPlayer } from '../../songs/usePlayer.ts'
+import { usePlayerWindow } from '../../songs/usePlayerWindow.ts'
 import { PLAYER_STATE } from '../../songs/youtube.ts'
 import { keyNamePt, type Key, type Mode } from '../../theory/index.ts'
 import { gradeKey, keyAttempt, type KeyResult } from '../../training/keyExercise.ts'
@@ -50,7 +51,6 @@ export function SongRound({
   const [tonic, setTonic] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode | null>(null)
   const [result, setResult] = useState<KeyResult | null>(null)
-  const [excerptEnded, setExcerptEnded] = useState(false)
   const replays = useRef(0)
 
   const playing = player.state === PLAYER_STATE.PLAYING
@@ -58,36 +58,14 @@ export function SongRound({
   const heard = player.hasPlayed
   const answered = result !== null
 
-  // O trecho acaba pelo tempo do player, nunca por um relógio do app: pode
-  // haver anúncio, espera de rede ou o usuário mexendo na barra do vídeo.
-  useEffect(() => {
-    if (!playing || answered) return
-    let previous = controls.currentTime()
-    const interval = window.setInterval(() => {
-      const time = controls.currentTime()
-      if (crossedEnd(previous, time, excerpt.end)) {
-        controls.pause()
-        setExcerptEnded(true)
-      }
-      previous = time
-    }, 250)
-    return () => window.clearInterval(interval)
-  }, [playing, answered, excerpt.end, controls])
-
-  const restart = () => {
-    if (heard && !answered) replays.current += 1
-    setExcerptEnded(false)
-    controls.seekTo(excerpt.start)
-    controls.play()
-  }
-
-  const atEnd = excerptEnded || player.state === PLAYER_STATE.ENDED
-
-  const toggle = () => {
-    if (playing) controls.pause()
-    else if (!answered && atEnd) restart()
-    else controls.play()
-  }
+  // Depois da resposta o trecho não segura mais a música: ela segue, para acompanhar.
+  const { atEnd, restart, toggle } = usePlayerWindow(player, {
+    ...excerpt,
+    active: !answered,
+    onRepeat: () => {
+      if (!answered) replays.current += 1
+    },
+  })
 
   const ready = heard && tonic !== null && mode !== null && !answered
 

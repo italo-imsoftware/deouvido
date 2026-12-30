@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { BackIcon, SongsIcon } from '../app/icons.tsx'
 import { routeHref, songKeyHref } from '../app/routes.ts'
 import { useNow } from '../app/useNow.ts'
@@ -16,15 +16,18 @@ import {
   EXCERPT_SECONDS,
   SONG_STATE_LABELS,
   canTrainKey,
-  crossedEnd,
   currentPlayable,
   excerptWindow,
   songState,
+  withoutTimes,
 } from '../songs/song.ts'
 import { useSongPlayer } from '../songs/usePlayer.ts'
+import { usePlayerWindow } from '../songs/usePlayerWindow.ts'
 import { PLAYER_STATE } from '../songs/youtube.ts'
-import { keyNamePt, sameKey, type Mode } from '../theory/index.ts'
+import { keyNamePt, sameKey, type Key, type Mode } from '../theory/index.ts'
 import { formatClock } from '../training/daily.ts'
+import { rekeySections, type PartWindow } from '../training/songSequence.ts'
+import { PartsSection } from './song/PartsSection.tsx'
 
 const LINK_FIELD_ID = 'song-link'
 
@@ -48,79 +51,86 @@ interface SectionProps {
   song: Song
 }
 
-/** O player e o trecho que "Qual é o tom?" toca. */
-function PlayerSection({ song }: SectionProps) {
+/**
+ * O player e o que depende dele: o trecho que "Qual é o tom?" toca e as partes
+ * da música.
+ */
+function RecordingSection({ song }: SectionProps) {
   const player = useSongPlayer(song)
   const { controls } = player
-  const playing = player.state === PLAYER_STATE.PLAYING
-  const { start, end } = excerptWindow(song)
-  const [previewing, setPreviewing] = useState(false)
+  const excerpt = excerptWindow(song)
+  /** Pedaço que está sendo ouvido por um botão do app; `null` quando a música toca livre. */
+  const [span, setSpan] = useState<PartWindow | null>(null)
+  const [openPart, setOpenPart] = useState<string | null>(null)
+  const playerWindow = usePlayerWindow(player, {
+    start: span?.start ?? 0,
+    end: span?.end,
+    active: span !== null,
+    // Ouvido o pedaço, a música volta a ser livre: dar play no vídeo segue adiante.
+    onEnd: () => setSpan(null),
+  })
 
   // A tela não apaga enquanto a música toca (SPEC 8.2).
-  useWakeLock(playing)
+  useWakeLock(player.state === PLAYER_STATE.PLAYING)
 
-  // "Ouvir o trecho" para no fim dele, como no treino. Quem decide é o tempo do player.
-  useEffect(() => {
-    if (!previewing || !playing) return
-    let previous = controls.currentTime()
-    const interval = window.setInterval(() => {
-      const time = controls.currentTime()
-      if (crossedEnd(previous, time, end)) {
-        controls.pause()
-        setPreviewing(false)
-      }
-      previous = time
-    }, 250)
-    return () => window.clearInterval(interval)
-  }, [previewing, playing, end, controls])
-
-  const listen = () => {
-    setPreviewing(true)
-    controls.seekTo(start)
+  const listen = (next: PartWindow) => {
+    setSpan(next)
+    controls.seekTo(next.start)
     controls.play()
   }
 
   const startHere = () => {
-    setPreviewing(false)
+    setSpan(null)
     updateSong(song.id, { excerpt: { start: Math.floor(controls.currentTime()) } })
   }
 
   const ready = player.status === 'ready'
 
   return (
-    <section className="stack" aria-label="Player">
-      <PlayerFrame player={player} />
-      <PlayerNotices
+    <div className="stack">
+      {/* Com uma parte aberta para editar, o player acompanha a rolagem: as marcas são feitas ouvindo. */}
+      <div className={`song-player${openPart !== null ? ' song-player--docked' : ''}`}>
+        <PlayerFrame player={player} />
+        <PlayerNotices
+          player={player}
+          videoId={song.videoId}
+          whenBlocked={
+            <button type="button" className="btn" onClick={focusLinkField}>
+              Trocar o link
+            </button>
+          }
+        />
+      </div>
+      <PartsSection
+        song={song}
         player={player}
-        videoId={song.videoId}
-        whenBlocked={
-          <button type="button" className="btn" onClick={focusLinkField}>
-            Trocar o link
-          </button>
-        }
+        playerWindow={playerWindow}
+        openPart={openPart}
+        onOpenPart={setOpenPart}
+        onListen={listen}
       />
       <div className="card">
-        <h2 className="card__title">Trecho do treino</h2>
+        <h2 className="card__title">Trecho de “Qual é o tom?”</h2>
         <p className="card__text">
-          “Qual é o tom?” toca {EXCERPT_SECONDS} segundos desta gravação a partir de{' '}
-          <strong>{formatClock(start * 1000)}</strong>. Para mudar o começo, leve o vídeo até um ponto em que a música já
-          esteja andando e toque em “Começar daqui”.
+          O treino toca {EXCERPT_SECONDS} segundos desta gravação a partir de{' '}
+          <strong>{formatClock(excerpt.start * 1000)}</strong>. Para mudar o começo, leve o vídeo até um ponto em que a
+          música já esteja andando e toque em “Começar daqui”.
         </p>
         <div className="btn-row">
-          <button type="button" className="btn" disabled={!ready} onClick={listen}>
+          <button type="button" className="btn" disabled={!ready} onClick={() => listen(excerpt)}>
             Ouvir o trecho
           </button>
           <button type="button" className="btn" disabled={!ready} onClick={startHere}>
             Começar daqui
           </button>
         </div>
-        {start > 0 && (
+        {excerpt.start > 0 && (
           <button type="button" className="link-btn" onClick={() => updateSong(song.id, { excerpt: undefined })}>
             Voltar o trecho para o começo da música
           </button>
         )}
       </div>
-    </section>
+    </div>
   )
 }
 
@@ -132,6 +142,12 @@ function KeySection({ song }: SectionProps) {
   const [editing, setEditing] = useState(false)
   const [tonic, setTonic] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode | null>(null)
+  /** Ao trocar o tom de uma música com partes: os acordes ficam os mesmos, ou mudam junto? */
+  const [sameChords, setSameChords] = useState(true)
+
+  const hasChords = song.sections.some((section) => section.chords.length > 0)
+  const nextKey: Key | null = tonic !== null && mode !== null ? { tonic, mode } : null
+  const asksChords = hasChords && song.key !== undefined && nextKey !== null && !sameKey(song.key, nextKey)
 
   const startEditing = () => {
     // Com o tom escondido, o editor abre em branco: trocar o tom não revela o que estava guardado.
@@ -141,10 +157,16 @@ function KeySection({ song }: SectionProps) {
   }
 
   const save = () => {
-    if (tonic === null || mode === null) return
-    const key = { tonic, mode }
+    if (!nextKey) return
     // Tom novo é gabarito novo: volta a precisar de conferência.
-    if (!song.key || !sameKey(song.key, key)) updateSong(song.id, { key, verified: false, source: 'informado por mim' })
+    if (!song.key || !sameKey(song.key, nextKey)) {
+      updateSong(song.id, {
+        key: nextKey,
+        verified: false,
+        ...(hasChords ? {} : { source: 'informado por mim' }),
+        ...(asksChords && sameChords ? { sections: rekeySections(song.sections, song.key!, nextKey) } : {}),
+      })
+    }
     setEditing(false)
   }
 
@@ -167,11 +189,31 @@ function KeySection({ song }: SectionProps) {
             cifra.
           </p>
           <KeyPicker tonic={tonic} mode={mode} onTonic={setTonic} onMode={setMode} name="song-key-mode" />
+          {asksChords && (
+            <div className="stack">
+              <span className="field-label">E os acordes das partes?</span>
+              <div className="segmented" role="radiogroup" aria-label="Acordes das partes ao trocar o tom">
+                <label className="segmented__option">
+                  <input type="radio" name="song-key-chords" checked={sameChords} onChange={() => setSameChords(true)} />
+                  <span>São os mesmos</span>
+                </label>
+                <label className="segmented__option">
+                  <input type="radio" name="song-key-chords" checked={!sameChords} onChange={() => setSameChords(false)} />
+                  <span>Mudam junto</span>
+                </label>
+              </div>
+              <span className="muted small">
+                {sameChords
+                  ? 'Os acordes guardados estão certos; a nota de casa é que era outra.'
+                  : 'A gravação está mais alta ou mais baixa que a cifra: todos os acordes acompanham o tom novo.'}
+              </span>
+            </div>
+          )}
           <div className="btn-row">
             <button type="button" className="btn" onClick={() => setEditing(false)}>
               Cancelar
             </button>
-            <button type="button" className="btn btn--primary" disabled={tonic === null || mode === null} onClick={save}>
+            <button type="button" className="btn btn--primary" disabled={nextKey === null} onClick={save}>
               Salvar o tom
             </button>
           </div>
@@ -201,7 +243,11 @@ function KeySection({ song }: SectionProps) {
           </div>
           <Toggle
             label="Conferi tocando junto"
-            hint="Marque depois de tocar com a gravação e ver que o tom bate."
+            hint={
+              hasChords
+                ? 'Marque depois de tocar com a gravação e ver que o tom e os acordes batem.'
+                : 'Marque depois de tocar com a gravação e ver que o tom bate.'
+            }
             checked={song.verified}
             onChange={(verified) => updateSong(song.id, { verified })}
           />
@@ -263,13 +309,20 @@ function DetailsSection({ song, songs }: DetailsSectionProps) {
       artist: artist.trim() || undefined,
       // O gabarito e o trecho são da gravação: com outro vídeo, voltam a precisar de conferência.
       ...(newRecording
-        ? { videoId, playable: 'unknown' as const, playableAt: undefined, excerpt: undefined, verified: false }
+        ? {
+            videoId,
+            playable: 'unknown' as const,
+            playableAt: undefined,
+            excerpt: undefined,
+            sections: withoutTimes(song.sections),
+            verified: false,
+          }
         : {}),
     })
     setLink(youtubeMusicUrl(videoId))
     setMessage(
       newRecording
-        ? 'Salvo. A gravação mudou: o trecho voltou para o começo e o tom precisa ser conferido de novo.'
+        ? 'Salvo. A gravação mudou: confira de novo o tom, os acordes e onde cada parte começa.'
         : 'Salvo.',
     )
   }
@@ -380,7 +433,7 @@ export function SongScreen({ songId }: SongScreenProps) {
 
       <div className="song-layout">
         {/* Outra gravação é outro player: a chave troca com o vídeo. */}
-        <PlayerSection key={song.videoId} song={song} />
+        <RecordingSection key={song.videoId} song={song} />
         <div className="stack">
           <KeySection key={`key:${song.id}`} song={song} />
           <DetailsSection key={`details:${song.id}`} song={song} songs={songs} />

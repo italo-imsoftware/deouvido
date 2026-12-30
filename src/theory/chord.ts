@@ -46,7 +46,7 @@ export function isChordSuffix(suffix: string): boolean {
  * Família de um sufixo de cifra.
  *
  * Convenções da cifra brasileira: "7M" e "7+" são sétima maior (família maior);
- * "9" sem "7" é nona adicionada (família maior); "m7(b5)", "m7(5-)" e "ø" são
+ * "9" sem "7" é nona adicionada (família maior); "m7(b5)", "m7(5b)", "m7(5-)" e "ø" são
  * meio-diminuto; "º", "°" e "dim" são diminuto.
  */
 export function familyFromSuffix(suffix: string): ChordFamily {
@@ -57,7 +57,7 @@ export function familyFromSuffix(suffix: string): ChordFamily {
   // Maiúscula importa aqui: "M7" é sétima maior, "m7" é menor com sétima.
   const isMinor = /^(?:min|m(?!aj)|-)/.test(s)
   if (isMinor) {
-    const hasFlatFive = /b5|5-|-5/.test(s.slice(1))
+    const hasFlatFive = /b5|5b|5-|-5/.test(s.slice(1))
     if (hasFlatFive) return s.includes('7') ? 'hdim' : 'dim'
     return 'min'
   }

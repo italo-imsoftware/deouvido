@@ -11,6 +11,8 @@ import { canonicalDegreeLabel, degreeSemitones, keyName, parseDegreeLabel, type 
 export const WINDOW = 30
 /** Uma resposta que demorou mais que isto não conta inteira como tempo de prática. */
 const MAX_COUNTED_MS = 3 * 60_000
+/** Tirar uma parte de música leva mais que responder uma pergunta. */
+const MAX_COUNTED_SEQUENCE_MS = 10 * 60_000
 
 export interface Rate {
   total: number
@@ -34,7 +36,7 @@ function byTime(a: Attempt, b: Attempt): number {
 
 /** Tentativa em que o esperado é um grau (e não uma função, um clichê ou um tom). */
 export function isDegreeAttempt(attempt: Attempt): boolean {
-  if (attempt.module === 'flash') return true
+  if (attempt.module === 'flash' || attempt.module === 'sequence') return true
   return attempt.module === 'degrees' && (attempt.kind ?? 'degree') === 'degree'
 }
 
@@ -165,7 +167,7 @@ export function median(values: readonly number[]): number | null {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
-/** Uma resposta do usuário: no treino de graus, os quatro acordes de uma sequência são uma só. */
+/** Uma resposta do usuário: os acordes de uma mesma sequência são uma só. */
 function answers(attempts: readonly Attempt[]): Attempt[] {
   const seen = new Set<string>()
   return attempts.filter((attempt) => {
@@ -191,7 +193,11 @@ export function helpPerAnswer(attempts: readonly Attempt[], module: ModuleId): {
 
 /** Tempo de prática: a soma dos tempos de resposta. */
 export function practiceMs(attempts: readonly Attempt[]): number {
-  return answers(attempts).reduce((total, attempt) => total + Math.min(attempt.responseMs, MAX_COUNTED_MS), 0)
+  return answers(attempts).reduce(
+    (total, attempt) =>
+      total + Math.min(attempt.responseMs, attempt.module === 'sequence' ? MAX_COUNTED_SEQUENCE_MS : MAX_COUNTED_MS),
+    0,
+  )
 }
 
 function startOfDay(date: Date): Date {

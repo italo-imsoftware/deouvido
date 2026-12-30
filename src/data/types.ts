@@ -40,8 +40,8 @@ export interface Attempt {
   correct: boolean
   errorKind?: ErrorKind
   /**
-   * Tempo até responder. No treino de graus, os quatro acordes de uma
-   * sequência guardam o tempo da sequência inteira.
+   * Tempo até responder. No treino de graus e em "Tirar o trecho", os acordes
+   * de uma sequência guardam o tempo da sequência inteira.
    */
   responseMs: number
   replays: number
@@ -89,7 +89,7 @@ export interface Song {
   sections: Section[]
   /** O usuário conferiu o gabarito tocando junto. */
   verified: boolean
-  /** De onde veio o gabarito: "cifra", "informado por mim". */
+  /** De onde veio o gabarito: "cifra", "tirada por mim", "informado por mim". */
   source?: string
   playable: Playable
   /**
@@ -115,4 +115,6 @@ export interface Settings {
   timbre: TimbreId
   /** Acerto exigido pela regra de avanço de nível, de 0 a 1 (SPEC 2: "ajustável em configurações"). */
   advanceAccuracy: number
+  /** Em "Tirar o trecho", não dizer quantos acordes a parte tem (SPEC, M-D: nível avançado). */
+  hideCount: boolean
 }

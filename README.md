@@ -2,7 +2,7 @@
 
 App de treino de ouvido para cavaquinho: achar o tom e conduzir o resto pelo campo harmônico. PWA instalável, sem backend, com tudo guardado no aparelho. A especificação completa está em [SPEC.md](SPEC.md).
 
-**Estado:** marco M3. Funcionam o Campo harmônico relâmpago (M-A), o Treino de graus (M-B) e “Qual é o tom?” (M-C), com som sintetizado ou com música real; a biblioteca de músicas, tocadas pelo player do YouTube, com importação e exportação de pacotes; o Treino do dia, que encadeia os três treinos em 10 minutos; o painel de evolução; o sorteio que repete mais o que foi mais errado; e o backup em arquivo.
+**Estado:** marco M4. Funcionam o Campo harmônico relâmpago (M-A), o Treino de graus (M-B), “Qual é o tom?” (M-C), com som sintetizado ou com música real, e “Tirar o trecho” (M-D), com as partes de músicas da biblioteca; a biblioteca de músicas, tocadas pelo player do YouTube, com importação e exportação de pacotes; a leitura de cifra colada, que vira gabarito em graus; o Treino do dia, de 10 minutos; o painel de evolução; o sorteio que repete mais o que foi mais errado; e o backup em arquivo.
 
 **No ar:** https://italo-imsoftware.github.io/deouvido/
 
@@ -39,6 +39,7 @@ src/
     degree.ts              graus: leitura, escrita e forma canônica
     field.ts               campo harmônico, grau ↔ acorde, funções, dominantes secundários
     levels.ts              vocabulário N1–N4 e nível de uma música
+    keyFinder.ts           em que tom está uma lista de acordes
     fretboard.ts           gerador de posições no cavaquinho
     positionOverrides.ts   posições escolhidas à mão (têm prioridade)
   training/              lógica dos treinos: pura, sem UI, coberta por testes
@@ -47,17 +48,23 @@ src/
     flash.ts               perguntas do M-A
     degreesExercise.ts     montagem e correção do M-B (graus, função, clichês)
     keyExercise.ts         M-C: cadência sintetizada, correção e tipo de erro
-    songKey.ts             M-C com música real: quais músicas entram e em que ordem
+    songKey.ts             música real: quais músicas entram, em que ordem, e a terceira parte do Treino do dia
+    songSequence.ts        M-D: paleta, correção casa a casa e por alinhamento, tentativas
+    sequenceAnswer.ts      a fileira de casas que o usuário vai preenchendo
+    firstTry.ts            “tirar primeiro, conferir depois”: compara com a cifra; rascunho
     feedback.ts            texto de feedback e tipo de erro
     weights.ts             pesos do sorteio: o que foi mais errado aparece mais
     daily.ts               roteiro do Treino do dia
   songs/                 músicas reais
     link.ts                link colado → videoId
     song.ts                estado da música, trecho do treino, disponibilidade no player
+    chordText.ts           cifra colada → acordes por parte → graus (descarta a letra)
+    useChordSheet.ts       o campo de cifra, como hook do React
     pack.ts                formato de pacote: leitura (só os campos do modelo) e exportação
     appPacks.ts            pacotes que vêm com o app
     youtube.ts             carregamento da IFrame Player API e leitura dos erros
     usePlayer.ts           o player de uma gravação, como hook do React
+    usePlayerWindow.ts     tocar, parar ou repetir só um pedaço da gravação
   stats/                 estatísticas, todas derivadas do registro de tentativas
     stats.ts               acerto por grau, tom, treino e nível; pares trocados; tempos; semanas; sequência de dias
     advance.ts             regra para sugerir o nível seguinte
@@ -91,6 +98,18 @@ As sequências prontas do Treino de graus ficam em [src/training/cliches.ts](src
 Cada música guarda o link (só o `videoId`), título, artista e o gabarito: tom da gravação, trecho do treino e, quando houver, seções com graus. **Letra nunca é guardada**: um campo de letra num arquivo de fora é descartado na leitura.
 
 O som vem do player incorporado do YouTube, que fica sempre visível. O app só manda tocar, pausar e mudar de ponto, e lê o tempo e o estado; não baixa nem analisa o áudio. Se o dono do vídeo não deixa tocar fora do YouTube, a música aparece como “Indisponível no player”, com a opção de trocar o link por outra versão. Essa marca vale por 30 dias e depois o app tenta de novo.
+
+### Partes e acordes
+
+Cada parte da música (“Refrão”, “Parte A”) guarda os acordes como graus e, se marcados, o começo e o fim em segundos. Há três jeitos de uma parte entrar:
+
+- **Tirar de ouvido:** o usuário marca o tom e os acordes, depois cola a cifra. O app compara, grava as respostas e guarda a versão da cifra. Sem cifra, guarda a do usuário, e nada conta como resposta.
+- **Colar a cifra direto**, na página da música. Os acordes ficam escondidos.
+- **Pacote**, com o campo `sections`.
+
+A cifra pode ser colada com letra, tablatura e várias partes: só os nomes dos acordes são lidos, e o texto não é guardado em lugar nenhum. O tom da cifra é sugerido pelos acordes e confirmado pelo usuário. Se ela estiver em outro tom, vale o da gravação; os graus são os mesmos. Acorde repetido em seguida conta uma vez, e extensões e baixo invertido são ignorados.
+
+Mudar o gabarito, o tom ou o link volta a música para “Não conferida”.
 
 ### Pacotes
 
@@ -136,8 +155,8 @@ O formato do arquivo está em [src/data/backup.ts](src/data/backup.ts).
 ## Regras de treino que dá para ajustar
 
 - **Sorteio ponderado** ([src/training/weights.ts](src/training/weights.ts)): peso de um item = 1 + 3 × taxa de erro nas últimas 20 tentativas dele; item que nunca apareceu entra com peso 2. Vale para tons, graus e clichês.
-- **Avanço de nível** ([src/stats/advance.ts](src/stats/advance.ts)): o app sugere o nível seguinte com 80% de acerto nas últimas 30 respostas do nível, em 3 dias diferentes. Em “Qual é o tom?”, só contam as respostas com som sintetizado. O acerto exigido muda em Ajustes (70, 80 ou 90%). O app só sugere; quem troca o nível é você.
-- **Treino do dia** ([src/training/daily.ts](src/training/daily.ts)): 2 min de relâmpago, 4 de graus e 4 de “Qual é o tom?”. Com internet e músicas com o tom cadastrado, a terceira parte é de música real; sem isso, de cadências.
+- **Avanço de nível** ([src/stats/advance.ts](src/stats/advance.ts)): o app sugere o nível seguinte com 80% de acerto nas últimas 30 respostas do nível, em 3 dias diferentes. Em “Qual é o tom?”, só contam as respostas com som sintetizado; em “Tirar o trecho”, contam também as partes mais difíceis que o nível escolhido. O acerto exigido muda em Ajustes (70, 80 ou 90%). O app só sugere; quem troca o nível é você.
+- **Treino do dia** ([src/training/daily.ts](src/training/daily.ts)): 2 min de relâmpago, 4 de graus e 4 de “Qual é o tom?”. Com internet e músicas com o tom cadastrado, a terceira parte é de música real: o tom e, se a música tem partes com acordes, uma delas. Sem isso, de cadências.
 
 ## Publicação
 

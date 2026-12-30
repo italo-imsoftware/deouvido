@@ -11,9 +11,12 @@ import {
   importSongs,
   loadStoredData,
   newAttempt,
+  newAttempts,
   notePlayable,
   recordAttempts,
+  removeSection,
   removeSong,
+  saveSection,
   updateSettings,
   updateSong,
 } from './store.ts'
@@ -231,6 +234,33 @@ describe('biblioteca de músicas', () => {
     expect(await importSongs(pack.songs, 'keep', now)).toEqual({ added: 0, replaced: 0, kept: 2 })
     expect(await storedSongs()).toEqual(stored)
     expect([...exportBackup().songs].sort(byId)).toEqual(stored)
+  })
+
+  it('guardar uma parte inclui ou substitui, e o gabarito volta a precisar de conferência', async () => {
+    updateSong('m1', { key: { tonic: 7, mode: 'major' }, verified: true })
+    const part = { id: 'p-a', name: 'Parte A', chords: [{ degree: 'I' }, { degree: 'V7' }] }
+    saveSection('m1', part, { source: 'cifra' })
+    expect((await storedSongs())[0]).toMatchObject({ sections: [part], verified: false, source: 'cifra', key: { tonic: 7, mode: 'major' } })
+
+    updateSong('m1', { verified: true })
+    const other = { id: 'p-b', name: 'Refrão', start: 40, end: 62, chords: [{ degree: 'IV' }] }
+    saveSection('m1', other)
+    const corrected = { ...part, chords: [{ degree: 'I' }, { degree: 'IIm' }, { degree: 'V7' }] }
+    saveSection('m1', corrected)
+    expect((await storedSongs())[0]).toMatchObject({ sections: [corrected, other], verified: false })
+
+    removeSection('m1', 'p-a')
+    expect((await storedSongs())[0].sections).toEqual([other])
+    removeSection('m1', 'p-b')
+    saveSection('não-existe', part)
+    updateSong('m1', { key: undefined, source: undefined })
+    expect((await storedSongs())[0].sections).toEqual([])
+  })
+
+  it('as tentativas de uma sequência levam o mesmo horário, cada uma com o seu identificador', () => {
+    const list = newAttempts([fields(), fields({ expected: 'V7' }), fields({ expected: 'I' })])
+    expect(new Set(list.map((attempt) => attempt.at)).size).toBe(1)
+    expect(new Set(list.map((attempt) => attempt.id)).size).toBe(3)
   })
 
   it('numa nova visita, o app lê as músicas gravadas', async () => {
